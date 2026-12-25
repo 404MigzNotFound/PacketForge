@@ -22,9 +22,17 @@
   <link rel="stylesheet" href="./style/log.css?studio=3">
   <link rel="stylesheet" href="./style/dialogs.css?studio=3">
   <link rel="stylesheet" href="./style/responsive.css?studio=3">
+  <link rel="stylesheet" href="./style/missions.css?cert=1">
   <script type="importmap">
 {
   "imports": {
+    "./core/topology.js": "./core/topology.js?cert=1",
+    "./core/simulation.js": "./core/simulation.js?cert=1",
+    "./ui/inspector.js": "./ui/inspector.js?cert=1",
+    "./ui/sharing.js": "./ui/sharing.js?cert=1",
+    "./ui/log.js": "./ui/log.js?cert=1",
+    "./ui/firewall.js": "./ui/firewall.js?cert=1",
+    "./ui/campaign.js": "./ui/campaign.js?cert=1",
     "./engine/board.js": "./engine/board.js?studio=4",
     "./engine/camera.js": "./engine/camera.js?studio=3",
     "./engine/cables.js": "./engine/cables.js?studio=3",
@@ -33,10 +41,10 @@
     "./engine/terrain.js": "./engine/terrain.js?studio=4",
     "./engine/instruments.js": "./engine/instruments.js?studio=3",
     "./ui/icons.js": "./ui/icons.js?studio=3",
-    "./ui/transport.js": "./ui/transport.js?studio=3",
+    "./ui/transport.js": "./ui/transport.js?cert=1",
     "./ui/readings.js": "./ui/readings.js?studio=3",
     "./ui/patch.js": "./ui/patch.js?studio=3",
-    "./ui/properties.js": "./ui/properties.js?studio=3",
+    "./ui/properties.js": "./ui/properties.js?cert=1",
     "./ui/library.js": "./ui/library.js?studio=3"
   }
 }
@@ -151,6 +159,6 @@
 <dialog id="panel" aria-labelledby="title"></dialog>
 <div role="status" id="toast" hidden></div>
 <noscript>Enable JavaScript to run PacketForge.</noscript>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?cert=1"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import {records,restoreMission} from '../scenarios/missions.js'
 import {devices,connect,limits} from './devices.js'
 import {readRule} from './acl.js'
 import {cidr} from './ipv4.js'
@@ -26,6 +27,8 @@ export function validate(data) {
     net.nodes.push({id,type,x:position(x),y:position(y),name:nodeName(name),address,rules:rules.map(readRule)})
   }
   for (const {a,b,kind} of data.links) connect(net,a,b,kind)
+  if(data.mission!==undefined) restoreMission(net,data.mission)
+  if(data.progress!==undefined) net.progress=records(data.progress)
   return net
 }
 

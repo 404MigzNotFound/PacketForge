@@ -1,12 +1,14 @@
+import {shareResults} from './missions.js'
 import {decode,encode} from '../core/topology.js'
 import {icon} from './icons.js'
 import {$,show,panel,ask,notify} from './modal.js'
 
 export function sharing(app) {
-  const net=app.sim.net
+  const net={...app.sim.net}
+  if(net.mission) net.progress=shareResults(net)
   const url=location.href.split('#')[0]+encode(net)
   show('Share topology','share',`
-    <p>Share the layout, IP settings, cables, rules and selected scenario. Scores stay on this device.</p>
+    <p>${net.mission?'Share this mission, settings and best times as a practice link. Local medals stay separate.':'Share the layout, IP settings, cables, rules and selected scenario. Scores stay on this device.'}</p>
     <label>Share link<input id="url" readonly></label>
     <footer><button class="metal" id="export">${icon('download',16)} Export JSON</button><button id="copy" class="primary">${icon('copy',16)} Copy link</button></footer>
     <hr>
@@ -42,7 +44,7 @@ export function sharing(app) {
     let parsed
     try { parsed=decode($('import').value) }
     catch { return notify('Invalid topology. Check the link, JSON and device settings.') }
-    ask('Load topology','Replace the current workspace with this topology? Your campaign records will stay saved.','Load topology',()=>{
+    ask('Load topology',parsed.mission?'Open this mission for practice? Your sandbox and local medals will stay saved.':'Replace the current workspace with this topology? Your campaign records will stay saved.','Load topology',()=>{
       panel.close();app.replace(parsed)
     })
   }

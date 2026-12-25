@@ -1,9 +1,10 @@
+import {policyHeader,bindPolicy} from './mission-controls.js'
 import {allowAll,protocols,readRule} from '../core/acl.js'
 import {limits} from '../core/devices.js'
 import {icon} from './icons.js'
 import {$,esc,show,notify,options} from './modal.js'
 
-export function firewall(app,device) {
+export function firewall(app,device,hint=false) {
   const walls=app.sim.net.nodes.filter(n=>n.type==='firewall')
   if (!walls.length) {
     show('Firewall','shield','<p>Add a firewall and connect it between the gateway and your servers.</p><footer><button class="primary" id="add-wall">Add firewall</button></footer>')
@@ -14,6 +15,7 @@ export function firewall(app,device) {
   const rules=node.rules
   const choices=walls.map(n=>'<option value="'+n.id+'" '+(n===node?'selected':'')+'>'+esc(n.name)+' · '+esc(n.address)+'</option>').join('')
   show('Firewall ACL','shield',`
+    ${app.sim.puzzle?policyHeader(app.sim):''}
     <div class="toolbar"><select id="wall-id" aria-label="Firewall device">${choices}</select>
       <button id="edit-node" class="metal">${icon('edit',15)} Device</button></div>
     <p>Rules apply immediately from top to bottom. The first match wins. Unmatched packets are allowed.</p>
@@ -29,7 +31,12 @@ export function firewall(app,device) {
       <footer><small>* matches any port</small><button class="metal" type="button" id="cancel-edit" hidden>Cancel</button><button class="primary" id="submit-rule">Add rule</button></footer>
     </form>`,'wide')
   $('wall-id').onchange=e=>firewall(app,walls.find(n=>n.id===+e.target.value))
-  $('edit-node').onclick=()=>app.properties(node)
+  if(app.sim.puzzle) {
+    bindPolicy(app,hint)
+    const boss=app.sim.mode.id==='breach'
+    $('edit-node').textContent=boss?'Access switch':'Back to sandbox'
+    $('edit-node').onclick=()=>boss?app.configure(node):app.leave()
+  } else $('edit-node').onclick=()=>app.properties(node)
   const form=$('rule-form')
   let edit=-1
   function reset() {

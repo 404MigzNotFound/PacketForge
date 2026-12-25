@@ -11,35 +11,59 @@ import {properties} from './ui/properties.js'
 import {firewall} from './ui/firewall.js'
 import {sharing} from './ui/sharing.js'
 import {directory,library} from './ui/library.js'
-import {finish} from './ui/campaign.js'
+import {campaign,finish} from './ui/campaign.js'
 import {inspect} from './ui/inspector.js'
 import {readings} from './ui/readings.js'
 import {packetLog} from './ui/log.js'
 import {guide} from './ui/guide.js'
 import {transport} from './ui/transport.js'
+import {buildMission} from './scenarios/missions.js'
+import {finishMission,missionHUD} from './ui/missions.js'
+import {configure} from './ui/mission-controls.js'
 
 decorate()
 const sound=new Sound()
-let shared=false
-function initial() {
-  if(location.hash) {
-    try {
-      const net=decode(location.hash)
-      shared=true
-      return net
-    } catch { notify('Invalid topology link. Opening your local workspace.') }
-  }
-  return workspace() || starter()
+let shared=false,sandbox=null,hash='',linked=null
+if(location.hash) {
+  try {
+    linked=decode(location.hash)
+    shared=!linked.mission
+    if(shared) hash=location.hash
+  } catch { notify('Invalid topology link. Opening your local workspace.') }
 }
-const sim=new Simulation(initial(),{
+const sim=new Simulation(shared?linked:workspace()||starter(),{
   drop:()=>sound.play('drop'),
   alert:()=>sound.play('alert'),
-  end:outcome=>{controls.update();finish(app,outcome)}
+  end:outcome=>{
+    controls.update()
+    if(sim.puzzle) finishMission(app,outcome)
+    else finish(app,outcome)
+  }
 })
 const board=new Board($('board'),sim)
+let previous=performance.now(),sampled=-Infinity
+function addressBar(value) {
+  hash=value
+  if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash)
+}
+function refresh(fit=false) {
+  previous=performance.now()
+  log.reset()
+  controls.update()
+  board.dirty=true
+  app.tool('select')
+  if(fit) board.fit()
+  readings(sim)
+}
+
 const app={
-  sim,board,sound,speed:1,
+  sim,board,sound,speed:1,practice:false,
   save() {
+    if(sim.puzzle) {
+      sim.puzzle.changed()
+      missionHUD(sim)
+      return
+    }
     if(shared) return
     if(!save('workspace',sim.net)) notify('Local storage unavailable. Export your work before leaving.')
   },
@@ -50,46 +74,86 @@ const app={
     app.save()
   },
   restart() {
+    if(sim.puzzle) return app.start(sim.mode.id)
     sim.reset(sim.net)
-    log.reset();controls.update()
-    board.dirty=true
-    board.selected=null
-    app.tool('select')
-    readings(sim)
+    refresh()
   },
-  replace(net) {
-    shared=false
-    if(location.hash) history.replaceState(null,'',location.pathname+location.search)
-    sim.net=net
-    app.restart();board.fit();app.save()
+  start(id) {
+    const net=buildMission(id)
+    if(sim.net.progress) net.progress=sim.net.progress
+    app.enter(net,false)
   },
-  firewall:node=>firewall(app,node),
+  enter(net,practice,link='') {
+    panel.close()
+    // Keep the same Simulation instance for the canvas and transport, but
+    // retain the entire paused workspace, including packets already in flight.
+    if(!sandbox) sandbox={state:{...sim},shared,hash,speed:app.speed}
+    app.practice=practice
+    app.speed=1
+    addressBar(link)
+    sim.reset(net)
+    sim.running=!practice
+    refresh(true)
+    notify(practice?'Shared practice · resume to test or restart to earn medals.':'Select Configure or a device to begin. Use ? for a hint.')
+  },
+  leave() {
+    if(!sandbox) return
+    panel.close()
+    Object.assign(sim,sandbox.state)
+    shared=sandbox.shared
+    app.speed=sandbox.speed
+    app.practice=false
+    addressBar(sandbox.hash)
+    sandbox=null
+    refresh(true)
+  },
+  replace(net,link='') {
+    if(net.mission) return app.enter(net,true,link)
+    if(sandbox) app.speed=sandbox.speed
+    sandbox=null
+    app.practice=false
+    shared=!!link
+    addressBar(link)
+    sim.reset(net)
+    refresh(true)
+    if(!shared) app.save()
+  },
+  firewall(node,hint=false) {
+    if(sim.puzzle&&(sim.mode.number<4||sim.ended)) return configure(app,node,hint)
+    firewall(app,node,hint)
+  },
+  catalog:()=>campaign(app),
+  configure:(node,hint)=>configure(app,node,hint),
+  share:()=>sharing(app),
   inspect:p=>inspect(app,p),
-  properties:n=>properties(app,n)
+  properties:n=>sim.puzzle?configure(app,n):properties(app,n)
 }
 const log=packetLog(app)
 const controls=transport(app)
 installTools(app)
-$('topology').onclick=()=>directory(app)
-$('add').onclick=()=>library(app)
-$('help').onclick=guide
+$('topology').onclick=()=>sim.puzzle?configure(app):directory(app)
+$('add').onclick=()=>sim.puzzle?configure(app):library(app)
+$('help').onclick=()=>sim.puzzle?configure(app,null,true):guide()
 $('firewall').onclick=()=>app.firewall()
-$('share').onclick=()=>sharing(app)
+$('share').onclick=app.share
 window.addEventListener('hashchange',()=>{
   try {
     const net=location.hash?decode(location.hash):workspace()
-    shared=!!location.hash
-    panel.close();sim.net=net;app.restart();board.fit()
-    if(shared) notify('Shared topology opened. Export changes to keep a copy.')
+    panel.close()
+    app.replace(net,location.hash)
+    if(!sim.puzzle&&shared) notify('Shared topology opened. Export changes to keep a copy.')
   } catch {notify('Invalid topology link.')}
 })
-if(shared) notify('Shared topology opened. Export changes to keep a copy.')
+if(linked?.mission) app.enter(linked,true,location.hash)
+else if(shared) notify('Shared topology opened. Export changes to keep a copy.')
 
-let previous=performance.now(),sampled=-Infinity
-document.addEventListener('visibilitychange',()=>{previous=performance.now()})
+document.addEventListener('visibilitychange',()=>{if(!sim.puzzle) previous=performance.now()})
 function frame(now) {
-  sim.tick(Math.max(0,now-previous)*app.speed/1000)
+  const elapsed=Math.max(0,now-previous)*app.speed/1000
   previous=now
+  // The ranked clock includes time spent away from a running mission.
+  if(sim.puzzle&&sim.running&&elapsed>.5) sim.time+=elapsed-.5
+  sim.tick(elapsed)
   board.draw()
   if(now-sampled>=120) {
     readings(sim);controls.countdown();log.refresh()

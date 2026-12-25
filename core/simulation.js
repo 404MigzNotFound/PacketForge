@@ -1,3 +1,4 @@
+import {Puzzle} from './puzzle.js'
 import {routes} from './routes.js'
 import {packet} from './packets.js'
 import {Telemetry} from './telemetry.js'
@@ -14,7 +15,8 @@ export class Simulation {
 
   reset(net) {
     this.net=net
-    this.mode=scenarios[net.scenario]
+    this.puzzle=net.mission?new Puzzle(net):null
+    this.mode=this.puzzle?.spec??scenarios[net.scenario]
     this.log=[]
     this.metrics=new Telemetry()
     this.hp=100
@@ -25,7 +27,7 @@ export class Simulation {
     this.running=true
     this.rewire()
     // Fill the initial instrument history with actual practice traffic.
-    if (!this.mode.duration && this.paths.length) {
+    if (!this.puzzle && !this.mode.duration && this.paths.length) {
       this.time=this.nextGood=this.metrics.next=-15
       for(let i=0;i<900;i++) this.advance(1/60)
       this.time=0
@@ -73,6 +75,7 @@ export class Simulation {
     p.time=this.time
     this.score=Math.max(0,this.score+award(p))
     this.metrics.record(p,this.time)
+    this.puzzle?.observe(p)
     this.log.unshift(p)
     if (this.log.length>350) this.log.pop()
   }
@@ -90,6 +93,7 @@ export class Simulation {
       p.matches.push({...decision,name:next.name})
       if (decision.action==='DROP') p.action='DROP'
     }
+    this.puzzle?.arrive(p,next,this.time)
     if (p.action==='DROP' || p.hop===p.path.length-1) {
       this.finish(p)
       return false
@@ -101,7 +105,8 @@ export class Simulation {
     if (!this.running) return
     this.time+=dt
     const timed=this.mode.duration
-    if (!timed || this.time<timed) {
+    if (this.puzzle) this.puzzle.spawn(this)
+    else if (!timed || this.time<timed) {
       if (this.time>=this.nextGood) {
         this.spawn(false)
         this.nextGood=this.time+.135+this.random()*.15
@@ -114,7 +119,14 @@ export class Simulation {
     this.active=this.active.filter(p=>this.move(p,dt))
     while(this.pulses.length && this.time-this.pulses[0].time>.48) this.pulses.shift()
     this.metrics.sample(this.time)
-    if (timed && (!this.hp || (this.time>=timed && !this.active.length))) {
+    if(this.puzzle) {
+      const outcome=this.puzzle.result(this)
+      if(outcome) {
+        this.running=false
+        this.ended=outcome
+        this.events.end?.(outcome)
+      }
+    } else if (timed && (!this.hp || (this.time>=timed && !this.active.length))) {
       this.running=false
       this.ended=result(this)
       this.events.end?.(this.ended)

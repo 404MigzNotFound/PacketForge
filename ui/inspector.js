@@ -3,6 +3,8 @@ import {$,esc,show} from './modal.js'
 
 export function inspect(app,p) {
   const values=[['Source IP',p.srcIP],['Destination IP',p.dstIP],['Protocol',p.protocol],['Destination port',p.port??'—'],['Payload',p.payload],['Traffic',p.malicious?'Malicious':'Normal']]
+  if(p.original) values.push(['Before translation',p.original])
+  if(p.reason) values.push(['Device decision',p.reason])
   show('Packet #'+String(p.id).padStart(5,'0'),'box',`
     <dl>${values.map(([name,value])=>'<dt>'+name+'</dt><dd>'+esc(value)+'</dd>').join('')}
     <dt>Action</dt><dd class="${p.action}">${p.action}</dd></dl>

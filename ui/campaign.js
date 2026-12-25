@@ -1,3 +1,4 @@
+import {catalog,scenarioTabs} from './missions.js'
 import {scenarios} from '../scenarios/index.js'
 import {read,record} from '../core/storage.js'
 import {rank} from '../core/ranking.js'
@@ -6,17 +7,20 @@ import {$,show,notify,panel,esc} from './modal.js'
 
 const goal='Defend for 60 seconds. Block at least 80% of threats and deliver at least 80% of normal traffic with health remaining.'
 
-export function campaign(app) {
+export function campaign(app,cert=!!app.sim.puzzle) {
+  if(cert) return catalog(app,()=>campaign(app,false))
   const records=read('records',{})
-  show('Defense scenarios','target',`<p>${goal}</p><div id="missions">
+  show('Scenarios','target',`${scenarioTabs(false)}<p>${goal}</p><div id="missions">
     ${Object.entries(scenarios).map(([id,s])=>{
       const best=Number(records?.[id])
       const status=Number.isFinite(best)?'Best '+best+' · '+rank(best):s.level
       return '<button class="mission '+(app.sim.net.scenario===id?'current':'')+'" data-id="'+id+'">'+icon(s.icon,20)+'<span>'+s.name+'<small>'+s.description+'</small></span><em>'+esc(status)+'</em></button>'
     }).join('')}</div><p>Each run uses your current wiring and rules. Selecting a scenario restarts its clock.</p>`)
+  $('cert-tab').onclick=()=>campaign(app,true)
   $('missions').onclick=e=>{
     const b=e.target.closest('button')
     if (!b) return
+    if(app.sim.puzzle) app.leave()
     app.sim.net.scenario=b.dataset.id
     panel.close()
     app.restart()

@@ -10,7 +10,7 @@ export function packetLog(app) {
   const pad=x=>String(x).padStart(2,'0')
   function row(p) {
     if(rowCache.has(p)) return rowCache.get(p)
-    const millis=Math.max(0,Math.floor((p.time+(sim.mode.duration?0:15))*1000))
+    const millis=Math.max(0,Math.floor((p.time+(sim.puzzle||sim.mode.duration?0:15))*1000))
     const time=Math.floor(millis/1000)
     const stamp=[Math.floor(time/3600),Math.floor(time/60)%60,time%60].map(pad).join(':')+'.'+String(millis%1000).padStart(3,'0')
     const el=document.createElement('tr')

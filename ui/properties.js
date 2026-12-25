@@ -42,6 +42,7 @@ export function properties(app,node) {
 }
 
 export function cableSettings(app,link) {
+  if(app.sim.puzzle) return notify('Mission cables are fixed. Select a device to configure it.')
   const net=app.sim.net
   const label=id=>esc(net.nodes.find(n=>n.id===id).name)
   show('Cable settings','cable',`<h3>${label(link.a)} ↔ ${label(link.b)}</h3>
