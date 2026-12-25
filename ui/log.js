@@ -10,8 +10,9 @@ export function packetLog(app) {
   const pad=x=>String(x).padStart(2,'0')
   function row(p) {
     if(rowCache.has(p)) return rowCache.get(p)
-    const time=Math.max(0,Math.floor(p.time+15))
-    const stamp=[Math.floor(time/3600),Math.floor(time/60)%60,time%60].map(pad).join(':')
+    const millis=Math.max(0,Math.floor((p.time+(sim.mode.duration?0:15))*1000))
+    const time=Math.floor(millis/1000)
+    const stamp=[Math.floor(time/3600),Math.floor(time/60)%60,time%60].map(pad).join(':')+'.'+String(millis%1000).padStart(3,'0')
     const el=document.createElement('tr')
     const blocked=p.action==='DROP'
     el.tabIndex=0
@@ -26,7 +27,7 @@ export function packetLog(app) {
   }
   function refresh(force=false) {
     const source=frozen||sim.log
-    if(!force && (last===source[0] || scroller.scrollTop>2 || body.contains(document.activeElement))) return
+    if(!force && (last===source[0] || scroller.scrollTop>2 || body.contains(document.activeElement) && document.activeElement.matches(":focus-visible"))) return
     last=source[0]
     const f=$('filter').value
     const list=source.filter(p=>!f || p.action===f || p.protocol===f || f==='malicious' && p.malicious).slice(0,150)
