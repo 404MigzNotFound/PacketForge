@@ -1,0 +1,40 @@
+import {$} from './modal.js'
+import {icon} from './icons.js'
+import {briefing,campaign} from './campaign.js'
+
+export function transport(app) {
+  const {sim,sound}=app
+  function audio() {
+    $('sound').innerHTML=icon(sound.muted?'mute':'speaker',20)
+    $('sound').setAttribute('aria-label',$('sound').title=sound.muted?'Enable sound':'Mute sound')
+  }
+  function update() {
+    const running=sim.running
+    $('run').innerHTML=icon(sim.ended?'restart':running?'pause':'play',16)+(sim.ended?'Retry':running?'Pause':'Resume')
+    $('status').className=running?'live':''
+    $('status').textContent=sim.ended?'Finished':running?'Running':'Paused'
+    $('scenario').innerHTML=icon(sim.mode.icon,18)+sim.mode.name+icon('down',15)
+    $('briefing').hidden=!sim.mode.duration
+  }
+  function countdown() {
+    if (!sim.mode.duration) return
+    const time=Math.max(0,Math.ceil(sim.mode.duration-sim.time))
+    $('briefing').textContent=(time?time+'s left':'Resolving')+' · Defense tip'
+  }
+  $('sound').onclick=()=>{sound.toggle();audio()}
+  document.addEventListener('pointerdown',()=>sound.unlock(),{capture:true})
+  document.addEventListener('keydown',()=>sound.unlock(),{capture:true})
+  document.addEventListener('click',e=>{
+    if(e.target.closest('button') && !e.target.closest('#sound')) sound.play()
+  },true)
+  $('scenario').onclick=$('campaign').onclick=$('rank').onclick=()=>campaign(app)
+  $('briefing').onclick=()=>briefing(app)
+  $('run').onclick=()=>{
+    if(sim.ended) return app.restart()
+    sim.running=!sim.running;update()
+  }
+  $('restart').onclick=()=>app.restart()
+  $('speed').onchange=e=>app.speed=+e.target.value
+  audio();update()
+  return {update,countdown}
+}
