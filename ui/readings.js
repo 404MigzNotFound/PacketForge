@@ -13,11 +13,12 @@ export function readings(sim) {
   write('hp',hp)
   bar.setAttribute('aria-valuenow',hp)
   bar.firstElementChild.style.width=hp+'%'
-  document.querySelector('.monitor').style.setProperty('--health',hp>60?'#21d29b':hp>30?'#f59e0b':'#ef4444')
+  document.querySelector('.monitor').style.setProperty('--health',hp>60?'var(--green)':hp>30?'var(--amber)':'var(--red)')
   write('throughput',(m.throughput.at(-1)||0).toFixed(1))
   write('latency',Math.round(m.latency.at(-1)||0))
-  drawTrace($('rate'),m.throughput,'#24d8aa')
-  drawTrace($('delay'),m.latency,'#59acff')
+  const dark=document.documentElement.dataset.theme==='night'
+  drawTrace($('rate'),m.throughput,dark?'#83c99d':'#22876b')
+  drawTrace($('delay'),m.latency,dark?'#eda173':'#c45e37')
   write('allowed',number.format(m.allowed))
   write('blocked',number.format(m.blocked))
   write('score',number.format(sim.score))

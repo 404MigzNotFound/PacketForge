@@ -18,17 +18,20 @@ export function gestures(board,actions) {
   },{passive:false})
   canvas.addEventListener('pointerdown',e=>{
     if(e.button>1) return
+    board.flight=null
     const p=local(e)
     canvas.setPointerCapture(e.pointerId)
     points.set(e.pointerId,p)
     if(points.size>1) {
       if(drag?.moving && drag.node) actions.moved()
+      board.setDrag(null)
       drag=null;pinch=geometry()
       return
     }
     const mode=space || e.button===1 ? 'pan' : actions.mode()
     const hit=mode==='pan' ? {} : board.hit(p,mode==='cable')
-    drag={...hit,id:e.pointerId,p,mode,x:camera.x,y:camera.y,origin:camera.world(p),nx:hit.node?.x,ny:hit.node?.y}
+    const start=hit.node&&board.location(hit.node)
+    drag={...hit,id:e.pointerId,p,mode,x:camera.x,y:camera.y,origin:camera.world(p),nx:start?.x,ny:start?.y}
     if(mode==='pan' || !Object.keys(hit).length) canvas.style.cursor='grabbing'
   })
   canvas.addEventListener('pointermove',e=>{
@@ -53,7 +56,7 @@ export function gestures(board,actions) {
       const q=camera.world(p)
       drag.node.x=clamp(Math.round(drag.nx+q.x-drag.origin.x),-10000,10000)
       drag.node.y=clamp(Math.round(drag.ny+q.y-drag.origin.y),-10000,10000)
-      board.dirty=true
+      board.setDrag(drag.node)
     } else if(drag.node && drag.mode==='cable') {
       board.selected=drag.node
     } else {
@@ -67,6 +70,7 @@ export function gestures(board,actions) {
     const d=drag
     drag=null
     board.hover=null
+    board.setDrag(null)
     canvas.style.cursor=''
     if (d.moving && d.node && d.mode==='select') actions.moved()
     else if(e.type==='pointerup' && d.mode!=='pan') {
@@ -80,5 +84,5 @@ export function gestures(board,actions) {
     if (e.code==='Space' && e.target===document.body) {space=true;e.preventDefault()}
   })
   window.addEventListener('keyup',e=>{if(e.code==='Space') space=false})
-  window.addEventListener('blur',()=>{space=false;points.clear();drag=null})
+  window.addEventListener('blur',()=>{space=false;points.clear();drag=null;board.setDrag(null)})
 }

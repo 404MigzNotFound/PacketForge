@@ -1,58 +1,60 @@
 import {distance,clamp} from './camera.js'
 
-// Round orthogonal bends once, then use the same arc-length samples for
-// hit-testing, cable strokes and the animated packet positions.
+// Follow the two ground-plane axes. Both packet sampling and hit testing use
+// this same rounded polyline in projected island coordinates.
 export function cable(start,end,vertical=false) {
-  const swap=({x,y})=>vertical?{x:y,y:x}:{x,y}
-  const a=swap(start),b=swap(end)
-  const dx=Math.sign(b.x-a.x)||1,dy=Math.sign(b.y-a.y)||1
-  const horizontal=Math.abs(a.x-b.x)>126
-  let corners
-  if (horizontal) {
-    const mid=(a.x+b.x)/2
-    corners=[{x:a.x+dx*48,y:a.y},{x:mid,y:a.y},{x:mid,y:b.y},{x:b.x-dx*48,y:b.y}]
+  const dx=end.x-start.x,dy=end.y-start.y
+  const len=Math.hypot(dx,dy)
+  const trim=Math.min(len*.28,vertical?46:55)
+  const axis=dy>=0?1:-1
+  const slope=vertical ? .58 : .5
+  let corner
+  if(Math.abs(dx)<Math.abs(dy)/slope*.55) {
+    const bend=Math.min(96,Math.abs(dy)*.42)
+    corner={x:(start.x+end.x)/2-bend,y:(start.y+end.y)/2}
   } else {
-    const mid=(a.y+b.y)/2
-    const offset=vertical?48:44
-    corners=[{x:a.x,y:a.y+dy*offset},{x:a.x,y:mid},{x:b.x,y:mid},{x:b.x,y:b.y-dy*offset}]
-  }
-  const points=[]
-  function push(point) {
-    const last=points.at(-1)
-    const p=swap(point)
-    p.d=last ? last.d+distance(p,last) : 0
-    if (!last || p.d>last.d) points.push(p)
-  }
-  function toward(p,q,r) {
-    const t=r/(distance(p,q)||1)
-    return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t}
-  }
-  push(corners[0])
-  for(let i=1;i<=2;i++) {
-    const p=corners[i],r=Math.min(16,distance(p,corners[i-1])/2,distance(p,corners[i+1])/2)
-    const v=toward(p,corners[i-1],r),w=toward(p,corners[i+1],r)
-    for(let k=0;k<=8;k++) {
-      const t=k/8,u=1-t
-      push({x:v.x*u*u+2*p.x*u*t+w.x*t*t,y:v.y*u*u+2*p.y*u*t+w.y*t*t})
+    const t=clamp(.5+Math.abs(dy)/(2*Math.abs(dx||1)*slope),.5,1)
+    corner={x:start.x+dx*t,y:start.y+Math.abs(dx)*t*slope*axis}
+    if(Math.abs(Math.abs(dy)-Math.abs(dx)*slope)<Math.max(14,Math.abs(dx)*.24)) {
+      corner={x:start.x+dx/2,y:start.y+dy/2}
     }
   }
-  push(corners.at(-1))
+  const toward=(a,b,amount)=>{
+    const k=amount/(distance(a,b)||1)
+    return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}
+  }
+  const offset=(p,q)=>toward(p,q,Math.min(trim,distance(p,q)*.67))
+  const a=offset(start,corner),b=offset(end,corner)
+  const radius=Math.min(17,distance(a,corner)*.6,distance(corner,b)*.6)
+  const p=toward(corner,a,radius),q=toward(corner,b,radius)
+  const points=[]
+  function push(x,y) {
+    const last=points.at(-1)
+    const d=last?last.d+Math.hypot(last.x-x,last.y-y):0
+    if(!last || d>last.d+.00001) points.push({x,y,d})
+  }
+  push(a.x,a.y)
+  for(let i=0;i<=8;i++) {
+    const t=i/8,u=1-t
+    push(p.x*u*u+2*corner.x*u*t+q.x*t*t,p.y*u*u+2*corner.y*u*t+q.y*t*t)
+  }
+  push(b.x,b.y)
+  if(points.length<2) push(a.x+1,a.y)
   const length=points.at(-1).d
   function at(fraction) {
     const d=clamp(fraction,0,1)*length
     for(let i=1;i<points.length;i++) {
-      const p=points[i-1],q=points[i]
-      if(q.d<d) continue
-      const t=(d-p.d)/(q.d-p.d)
-      return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t,angle:Math.atan2(q.y-p.y,q.x-p.x)}
+      const v=points[i-1],w=points[i]
+      if(w.d<d) continue
+      const t=(d-v.d)/(w.d-v.d)
+      return {x:v.x+(w.x-v.x)*t,y:v.y+(w.y-v.y)*t,angle:Math.atan2(w.y-v.y,w.x-v.x)}
     }
-    return {...points.at(-1),angle:0}
   }
   function hit(p,margin) {
-    for (let i=1;i<points.length;i++) {
+    for(let i=1;i<points.length;i++) {
       const v=points[i-1],w=points[i],x=w.x-v.x,y=w.y-v.y
       const t=clamp(((p.x-v.x)*x+(p.y-v.y)*y)/(x*x+y*y),0,1)
-      if (distance(p,{x:v.x+t*x,y:v.y+t*y})<margin) return true
+      if(distance(p,{x:v.x+t*x,y:v.y+t*y})<margin) return true
     }
     return false
   }

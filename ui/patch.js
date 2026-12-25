@@ -28,7 +28,7 @@ export function installTools(app) {
     let best={x:w/2,y:h/2},score=-Infinity
     for(let x=75;x<w-55;x+=28) for(let y=94;y<h-91;y+=28) {
       const point={x,y}
-      const room=Math.min(165,...sim.net.nodes.map(n=>distance(camera.screen(n),point)/camera.scale))
+      const room=Math.min(165,...sim.net.nodes.map(n=>distance(board.screen(n),point)/camera.scale))
       const rating=room-.055*distance(point,{x:w/2,y:h/2})
       if(rating>score) {score=rating;best=point}
     }
@@ -51,11 +51,21 @@ export function installTools(app) {
       } catch(error) {notify(error.message);tool('cable')}
       return
     }
+    if(node) {
+      board.fly(node)
+      panel.dataset.focus='device'
+    }
     if(packet) app.inspect(packet)
     else if(link) cableSettings(app,link)
     else if(node?.type==='firewall') app.firewall(node)
     else if(node) app.properties(node)
   }
+  panel.addEventListener('close',()=>{
+    if(!panel.open&&panel.dataset.focus) {
+      delete panel.dataset.focus
+      board.fly(null)
+    }
+  })
   Object.assign(app,{tool,addNode})
   gestures(board,{mode:()=>mode,click,moved:()=>app.save()})
   for(const t of tools) $(t).onclick=()=>tool(mode===t?'select':t)

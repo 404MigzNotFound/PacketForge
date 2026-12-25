@@ -1,5 +1,5 @@
 export function drawTrace(canvas,values,color) {
-  const scale=Math.min(window.devicePixelRatio||1,3)
+  const scale=Math.min(window.devicePixelRatio||1,2)
   const w=canvas.clientWidth,h=canvas.clientHeight
   if (!w || !h) return
   if (canvas.width!==Math.round(w*scale) || canvas.height!==Math.round(h*scale)) {
@@ -10,7 +10,7 @@ export function drawTrace(canvas,values,color) {
   c.setTransform(scale,0,0,scale,0,0)
   c.clearRect(0,0,w,h)
   c.lineWidth=1
-  c.strokeStyle='#91b1cc22'
+  c.strokeStyle=document.documentElement.dataset.theme==='night'?'#faddaa21':'#7466422d'
   c.beginPath()
   for(let i=0;i<=12;i++) {
     const x=Math.floor(i*(w-1)/12)+.5
@@ -30,13 +30,10 @@ export function drawTrace(canvas,values,color) {
     y=h-3-(h-6)*v/max
     path.lineTo((w-4)*i/71,y)
   }
-  const gradient=c.createLinearGradient(0,0,0,h)
-  gradient.addColorStop(0,color+'55')
-  gradient.addColorStop(1,color+'03')
   c.strokeStyle=color;c.lineWidth=1.65;c.lineJoin='round'
   c.stroke(path)
   path.lineTo(w-4,h);path.lineTo(0,h)
-  c.fillStyle=gradient;c.fill(path)
+  c.fillStyle=color+'21';c.fill(path)
   c.beginPath();c.arc(w-4,y,3,0,Math.PI*2)
-  c.shadowColor=c.fillStyle=color;c.shadowBlur=7;c.fill();c.shadowBlur=0
+  c.fillStyle=color;c.fill()
 }

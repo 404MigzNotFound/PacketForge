@@ -4,6 +4,22 @@ import {briefing,campaign} from './campaign.js'
 
 export function transport(app) {
   const {sim,sound}=app
+  const theme=$('night')
+  function lighting(active) {
+    document.documentElement.dataset.theme=active?'night':'day'
+    document.querySelector('[name=theme-color]').content=active?'#302e2a':'#cbe3dc'
+    theme.setAttribute('aria-pressed',String(active))
+    theme.title=active?'Switch to day mode':'Switch to night mode'
+    theme.innerHTML=icon(active?'sun':'moon',20)
+  }
+  let dark=false
+  try { dark=localStorage.getItem('packetforge.theme')==='night' } catch {}
+  lighting(dark)
+  theme.onclick=()=>{
+    dark=!dark
+    lighting(dark)
+    try {localStorage.setItem('packetforge.theme',dark?'night':'day')} catch {}
+  }
   function audio() {
     $('sound').innerHTML=icon(sound.muted?'mute':'speaker',20)
     $('sound').setAttribute('aria-label',$('sound').title=sound.muted?'Enable sound':'Mute sound')

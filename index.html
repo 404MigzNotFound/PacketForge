@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0e1116">
+  <meta name="theme-color" content="#cbe3dc">
   <meta name="description" content="Wire a virtual network, watch live packet traffic, and defend servers using ordered firewall rules in a browser sandbox.">
   <title>PacketForge — Network Simulator</title>
   <link rel="icon" href="./assets/mark.svg">
-  <link rel="preload" href="./fonts/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/PlusJakartaSans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/JetBrainsMono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style/base.css">
   <link rel="stylesheet" href="./style/workspace.css">
@@ -25,6 +25,7 @@
     <button id="campaign"><i data-icon="target"></i>Scenarios</button>
   </nav>
   <div class="utilities">
+    <button class="plain" id="night" aria-label="Night mode" aria-pressed="false" title="Night mode"><i data-icon="moon" data-size="20"></i></button>
     <button class="plain" id="sound" aria-label="Mute sound" title="Mute sound"><i data-icon="speaker" data-size="20"></i></button>
     <button class="plain" id="help" aria-label="Simulator guide" title="Simulator guide"><i data-icon="help" data-size="20"></i></button>
     <span class="divider"></span>
@@ -44,7 +45,7 @@
       <button class="metal" id="add"><i data-icon="plus"></i>Add node</button>
     </div>
     <div id="patch" hidden></div>
-    <div class="legend"><span><b></b>Allowed</span><span><b></b>Blocked</span></div>
+    <div class="legend"><span><b></b>Allowed</span><span><b></b>Inspecting</span><span><b></b>Blocked</span></div>
     <div class="rack zoom">
       <button aria-label="Zoom out" title="Zoom out" id="minus"><i data-icon="minus" data-size="16"></i></button>
       <button aria-label="Reset zoom" title="Reset zoom" id="zoom-value">100%</button>

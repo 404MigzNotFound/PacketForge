@@ -1,19 +1,27 @@
 import {devices} from '../core/devices.js'
-import {Camera,distance,clamp} from './camera.js'
+import {Camera,locationOf,distance,clamp} from './camera.js'
 import {cable} from './cables.js'
-import {grid,drawCable,drawDevice,surface,glow} from './layers.js'
+import {shoreline,sea,terrain,landscape,shape} from './terrain.js'
+import {drawCable,paintDevice,label,surface,drawParcel,lighting,impact,ripples,sailboat} from './layers.js'
+
+const frameOf=a=>({x:a.x,y:a.y,scale:a.scale})
+const night=()=>document.documentElement.dataset.theme==='night'
 
 export class Board {
   camera=new Camera()
   sprites={}
   routes=new Map()
+  positions=new Map()
+  linked=new Set()
   cache=surface(1,1)
-  glows=[glow('#12f5a6'),glow('#ef4444')]
   hits=[]
+  labels=[]
   dirty=true
   selected=null
   hover=null
   pointer=null
+  dragging=null
+  motion=matchMedia('(prefers-reduced-motion: reduce)')
 
   constructor(root,sim) {
     this.root=root
@@ -27,7 +35,7 @@ export class Board {
       sprite.src=new URL('../assets/'+type+'.svg',import.meta.url)
       this.sprites[type]=sprite
     }
-    Promise.all([document.fonts.load('bold 15px "Space Grotesk"'),document.fonts.load('500 13px "JetBrains Mono"')]).then(()=>this.dirty=true)
+    Promise.all([document.fonts.load('800 13px "Plus Jakarta Sans"'),document.fonts.load('550 11px "JetBrains Mono"')]).then(()=>this.dirty=true)
     this.observer=new ResizeObserver(()=>this.resize())
     this.observer.observe(root)
     this.resize()
@@ -36,30 +44,74 @@ export class Board {
   resize() {
     this.w=this.root.clientWidth
     this.h=this.root.clientHeight
-    this.dpr=Math.min(3,devicePixelRatio||1,Math.sqrt(7000000/Math.max(1,this.w*this.h)))
+    this.dpr=clamp(devicePixelRatio||1,1,2)
     this.canvas.width=Math.round(this.w*this.dpr)
     this.canvas.height=Math.round(this.h*this.dpr)
     this.fit()
   }
 
+  location(n) {return locationOf(n)}
+  screen(n) {return this.camera.screen(this.location(n))}
+
   fit() {
-    this.camera.fit(this.sim.net.nodes,this.w,this.h)
+    this.flight=this.home=this.focused=null
+    this.camera.fit(this.sim.net.nodes.map(locationOf),this.w,this.h)
     this.dirty=true
     this.updateZoom()
   }
-
   zoom(factor,p={x:this.w/2,y:this.h/2}) {
+    this.flight=null
     this.camera.zoom(factor,p)
     this.updateZoom()
   }
-
   updateZoom() {
-    this.root.querySelector('#zoom-value').textContent=Math.round(this.camera.scale/this.camera.base*100)+'%'
+    const z=this.root.querySelector('#zoom-value')
+    const s=Math.round(this.camera.scale/this.camera.base*100)+'%'
+    if(z.textContent!==s) z.textContent=s
+  }
+  fly(node) {
+    const a=this.camera,from=frameOf(a)
+    if(!node && !this.home) return
+    let to=this.home
+    if(node) {
+      this.home??=from
+      const p=a.project(locationOf(node))
+      const scale=Math.min(2.5,Math.max(a.base*1.55,1.04,a.scale))
+      const spot=this.w<640 ? .5 : .34
+      to={x:this.w*spot-p.x*scale,y:this.h*.53-p.y*scale,scale}
+    } else this.home=null
+    this.focused=node
+    this.flight={start:performance.now(),from,to}
+  }
+  animate(now) {
+    if(!this.flight) return
+    const {start,from,to}=this.flight
+    const t=this.motion.matches?1:clamp((now-start)/400,0,1)
+    const v=t*t*(3-2*t)
+    for(const key of ['x','y','scale']) this.camera[key]=from[key]+(to[key]-from[key])*v
+    if(t===1) {
+      Object.assign(this.camera,to)
+      this.flight=null;this.dirty=true
+    }
+    this.updateZoom()
+  }
+
+  setDrag(node) {
+    if(this.dragging!==node) {
+      this.dragging=node;this.dirty=true
+    }
+  }
+  wire(link) {
+    const {a,b}=link
+    const wire=cable(this.positions.get(a),this.positions.get(b),this.camera.vertical)
+    this.routes.set(a+'-'+b,{link,wire,reverse:false})
+    this.routes.set(b+'-'+a,{link,wire,reverse:true})
+    return wire
   }
 
   cacheScene() {
-    const {camera:a,dpr,sim}=this, net=sim.net
-    const pad=this.pad=96
+    const {camera:a,dpr,sim}=this,net=sim.net
+    const pad=this.pad=112
     const w=this.w+2*pad,h=this.h+2*pad
     const width=Math.ceil(w*dpr),height=Math.ceil(h*dpr)
     if (this.back.width!==width || this.back.height!==height) {
@@ -68,122 +120,147 @@ export class Board {
       this.back.style.width=w+'px'
       this.back.style.height=h+'px'
     }
-    this.snapshot={scale:a.scale,x:a.x,y:a.y}
+    const dark=this.dark=night()
+    this.snapshot=frameOf(a)
     const c=this.cache.getContext('2d',{alpha:false})
     c.setTransform(dpr,0,0,dpr,0,0)
-    grid(c,w,h,a.x+pad,a.y+pad,a.scale)
+    sea(c,w,h,a.x+pad,a.y+pad,a.scale,dark)
     c.translate(a.x+pad,a.y+pad)
     c.scale(a.scale,a.scale)
+    this.positions.clear()
+    this.linked.clear()
     this.routes.clear()
-    const nodes=new Map(net.nodes.map(n=>[n.id,a.project(n)]))
-    const linked=new Set()
-    for(const link of net.links) {
-      const wire=cable(nodes.get(link.a),nodes.get(link.b),a.vertical)
-      linked.add(link.a);linked.add(link.b)
-      drawCable(c,wire,link.kind)
-      this.routes.set(link.a+'-'+link.b,{wire,link,reverse:false})
-      this.routes.set(link.b+'-'+link.a,{wire,link,reverse:true})
+    this.labels.length=0
+    for(const n of net.nodes) this.positions.set(n.id,a.project(locationOf(n)))
+    const nodes=Array.from(this.positions.values())
+    const starter=net.nodes.length===7 && net.nodes.every(n=>locationOf(n)!==n)
+    this.coast=shoreline(a,nodes,starter)
+    terrain(c,this.coast,dark)
+    const wires=[]
+    this.movingLinks=[]
+    for(const l of net.links) {
+      const wire=this.wire(l)
+      this.linked.add(l.a);this.linked.add(l.b)
+      if(this.dragging && (this.dragging.id===l.a||this.dragging.id===l.b)) {
+        this.movingLinks.push(l)
+      } else {
+        drawCable(c,wire,l.kind)
+        wires.push(wire)
+      }
     }
-    this.textScale=clamp((a.vertical ? .84 : 1)/a.scale,.94,a.vertical ? 1.88 : 1.32)
-    for(const n of net.nodes) {
-      drawDevice(c,n,nodes.get(n.id),this.sprites[n.type],this.side(n),this.textScale,linked.has(n.id))
+    landscape(c,this.coast,nodes,wires,starter,a.vertical,dark,p=>a.project(p))
+    this.order=net.nodes.slice().sort((u,v)=>this.positions.get(u.id).y-this.positions.get(v.id).y)
+    for(const n of this.order) {
+      if(this.dragging!==n) paintDevice(c,n,this.positions.get(n.id),this.sprites[n.type],dark)
     }
+    for(const n of this.order) if(this.dragging!==n) {
+      this.labels.push(label(c,n,this.positions.get(n.id),this.linked.has(n.id),a.scale,dark,a.vertical))
+    }
+    this.boat=starter&&!a.vertical?a.project({x:-460,y:160}):null
     this.back.getContext('2d',{alpha:false}).drawImage(this.cache,0,0)
     this.dirty=false
   }
 
-  side(n) {return this.camera.vertical && !devices[n.type].endpoint}
-
-  transform() {
+  transform(now) {
     const a=this.camera
-    if (this.dirty) this.cacheScene()
+    if(this.dirty || this.dark!==night()) this.cacheScene()
     const s=this.snapshot,scale=a.scale/s.scale
     const x=a.x-(s.x+this.pad)*scale,y=a.y-(s.y+this.pad)*scale
-    const now=performance.now()
-    const moving=x!==this.tx || y!==this.ty || scale!==this.ts
-    if (moving) {
+    if(x!==this.tx || y!==this.ty || scale!==this.ts) {
       this.back.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')'
       this.tx=x;this.ty=y;this.ts=scale;this.movedAt=now
     }
-    if (x>0 || y>0 || x+(this.w+2*this.pad)*scale<this.w || y+(this.h+2*this.pad)*scale<this.h ||
-        (scale!==1 && now-this.movedAt>95)) {
+    if(x>0 || y>0 || x+(this.w+2*this.pad)*scale<this.w || y+(this.h+2*this.pad)*scale<this.h ||
+        (scale!==1&&!this.flight&&now-this.movedAt>95)) {
       this.cacheScene()
-      this.back.style.transform='translate3d(-96px,-96px,0)'
-      this.tx=this.ty=-96;this.ts=1
+      this.back.style.transform='translate3d(-'+this.pad+'px,-'+this.pad+'px,0)'
+      this.tx=this.ty=-this.pad;this.ts=1
     }
   }
 
   hit(pos,patching=false) {
-    const view=this.camera
-    if (!patching) {
-      const p=this.hits.find(h=>distance(h,pos)<11)
-      if(p) return {packet:p.packet}
+    const a=this.camera
+    const point=a.project(a.world(pos))
+    for(const box of this.labels) {
+      if(point.x>=box.x&&point.x<=box.x+box.w&&point.y>=box.y&&point.y<=box.y+box.h) return {node:box.node}
     }
-    const point=view.project(view.world(pos))
-    for(const node of [...this.sim.net.nodes].reverse()) {
-      const p=view.project(node),x=point.x-p.x,y=point.y-p.y
-      const label=this.side(node) ? x>=55 && x<220 && Math.abs(y)<24 : Math.abs(x)<76 && y>=40 && y<=85
-      if ((Math.abs(x)<=49 && Math.abs(y)<=43) || label) return {node}
+    if(!patching) {
+      const hit=this.hits.find(h=>distance(h,pos)<Math.max(9,7*a.scale))
+      if(hit) return {packet:hit.packet}
+    }
+    for(const node of [...this.order||[]].reverse()) {
+      const p=this.positions.get(node.id),x=point.x-p.x,y=point.y-p.y
+      const top={switch:-83,router:-98,db:-99,firewall:-111}[node.type]??-108
+      if(Math.abs(x)<(y<-55?44:59)&&y>=top&&y<=32) return {node}
     }
     for(const {link,wire,reverse} of this.routes.values()) {
-      if(!reverse && wire.hit(point,9/view.scale)) return {link}
+      if(!reverse && wire.hit(point,Math.max(10,9/a.scale))) return {link}
     }
     return {}
   }
 
   draw() {
     if(!this.w || !this.h) return
-    this.transform()
-    const {sim,camera:a,ctx:c,dpr}=this
+    if(this.dpr!==clamp(devicePixelRatio||1,1,2)) this.resize()
+    const now=performance.now()
+    this.animate(now);this.transform(now)
+    const {sim,camera:a,ctx:c,dpr,dark,dragging}=this
+    const time=this.motion.matches?0:now/1000
     c.setTransform(dpr,0,0,dpr,0,0)
     c.clearRect(0,0,this.w,this.h)
     c.save()
-    c.translate(a.x,a.y)
-    c.scale(a.scale,a.scale)
-    const highlight=(node,color,size=51)=>{
-      const p=a.project(node)
-      c.strokeStyle=color;c.lineWidth=1.7
-      c.beginPath();c.roundRect(p.x-size,p.y-size,size*2,size*2,14);c.stroke()
+    c.translate(a.x,a.y);c.scale(a.scale,a.scale)
+    c.lineCap=c.lineJoin='round'
+    const view={minX:-a.x/a.scale,minY:-a.y/a.scale,maxX:(this.w-a.x)/a.scale,maxY:(this.h-a.y)/a.scale}
+    ripples(c,view,this.coast,time,dark)
+    if(this.boat) sailboat(c,this.boat.x,this.boat.y,time,dark)
+    if(dragging) {
+      const point=a.project(locationOf(dragging))
+      this.positions.set(dragging.id,point)
+      for(const link of this.movingLinks) drawCable(c,this.wire(link),link.kind)
+      paintDevice(c,dragging,point,this.sprites[dragging.type],dark)
+      label(c,dragging,point,this.linked.has(dragging.id),a.scale,dark,a.vertical)
     }
-    if(this.hover?.node) highlight(this.hover.node,'#a1e8db99')
+    const highlight=(node,color)=>{
+      const p=this.positions.get(node.id)
+      if(!p)return
+      const {x,y}=p
+      shape(c,[[x-74,y-4],[x,y+34],[x+74,y-4],[x+74,y+5],[x,y+43],[x-74,y+5]],color+'66',color,2.8)
+    }
+    if(this.hover?.node)highlight(this.hover.node,'#fff1be')
+    if(this.focused)highlight(this.focused,'#ffc15a')
     if(this.hover?.link) {
       const l=this.hover.link,route=this.routes.get(l.a+'-'+l.b)
       if(route) {
-        c.strokeStyle='#86ffdd88';c.lineWidth=7
-        c.beginPath()
-        for (const p of route.wire.points) c.lineTo(p.x,p.y)
+        c.strokeStyle='#ffdc7790';c.lineWidth=9;c.beginPath()
+        for (const p of route.wire.points)c.lineTo(p.x,p.y)
         c.stroke()
       }
     }
     if(this.selected) {
-      highlight(this.selected,'#31e4ad')
-      if(this.pointer) {
-        const start=a.project(this.selected),end=a.project(a.world(this.pointer))
-        c.setLineDash([7,5]);c.beginPath()
-        c.moveTo(start.x,start.y);c.lineTo(end.x,end.y);c.stroke()
-        c.setLineDash([])
+      highlight(this.selected,'#ff9b45')
+      const start=this.positions.get(this.selected.id)
+      if(start&&this.pointer) {
+        const end=a.project(a.world(this.pointer))
+        c.setLineDash([7,5]);c.lineWidth=3;c.strokeStyle=dark?'#ffdf81':'#a44027'
+        c.beginPath();c.moveTo(start.x,start.y);c.lineTo(end.x,end.y);c.stroke();c.setLineDash([])
       }
     }
+    for(const n of this.order)lighting(c,this.positions.get(n.id),n.type,dark,time,n.id)
     this.hits.length=0
     for(const p of sim.active) {
-      const route=this.routes.get(p.path[p.hop].id+'-'+p.path[p.hop+1].id)
-      if (!route) continue
+      const from=p.path[p.hop],next=p.path[p.hop+1]
+      const route=this.routes.get(from.id+'-'+next.id)
+      if(!route)continue
       const {wire,reverse}=route
-      const spot=wire.at(reverse ? 1-p.phase : p.phase)
-      const bad=p.malicious
-      this.hits.push({x:spot.x*a.scale+a.x,y:spot.y*a.scale+a.y,packet:p})
-      c.save()
-      c.translate(spot.x,spot.y);c.rotate(spot.angle+(reverse?Math.PI:0))
-      c.drawImage(this.glows[+bad],-17,-17,34,34)
-      c.fillStyle=bad?'#ef4444':'#12e8a7'
-      c.globalAlpha=.35;c.fillRect(-15,-2,14,4);c.globalAlpha=1
-      c.beginPath();c.roundRect(-5.5,-3.8,11,7.6,2);c.fill()
-      c.fillStyle=bad?'#ffd9d5':'#dafff5';c.fillRect(-3,-2,6,4)
-      c.restore()
+      const spot=wire.at(reverse?1-p.phase:p.phase)
+      const inspect=next.type==='firewall'&&p.phase>.67 || from.type==='firewall'&&p.phase<.17
+      this.hits.push({x:spot.x*a.scale+a.x,y:spot.y*a.scale+a.y-5,packet:p})
+      drawParcel(c,spot.x,spot.y,spot.angle+(reverse?Math.PI:0),p.malicious,inspect,a.scale,dark)
     }
-    for (const pulse of sim.pulses) {
-      const t=clamp((sim.time-pulse.time)/.48,0,1)
-      c.globalAlpha=1-t;highlight(pulse.node,'#ef4444',45+23*t)
+    for(const pulse of sim.pulses) {
+      const p=this.positions.get(pulse.node.id)
+      if(p)impact(c,p,clamp((sim.time-pulse.time)/.48,0,1))
     }
     c.restore()
   }
