@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="description" content="Wire a virtual network, watch live packet traffic, and defend servers using ordered firewall rules in a browser sandbox.">
+  <title>PacketForge — Network Simulator</title>
+  <link rel="icon" href="./assets/mark.svg">
+  <link rel="preload" href="./fonts/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/JetBrainsMono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style/base.css">
+  <link rel="stylesheet" href="./style/workspace.css">
+  <link rel="stylesheet" href="./style/instruments.css">
+  <link rel="stylesheet" href="./style/log.css">
+  <link rel="stylesheet" href="./style/dialogs.css">
+  <link rel="stylesheet" href="./style/responsive.css">
+</head>
+<body>
+<header class="top">
+  <h1><img src="./assets/mark.svg" alt="">Packet<span>Forge</span></h1>
+  <nav aria-label="Workspace">
+    <button id="topology" aria-current="page"><i data-icon="topology"></i>Topology</button>
+    <button id="firewall"><i data-icon="shield"></i>Firewall</button>
+    <button id="campaign"><i data-icon="target"></i>Scenarios</button>
+  </nav>
+  <div class="utilities">
+    <button class="plain" id="sound" aria-label="Mute sound" title="Mute sound"><i data-icon="speaker" data-size="20"></i></button>
+    <button class="plain" id="help" aria-label="Simulator guide" title="Simulator guide"><i data-icon="help" data-size="20"></i></button>
+    <span class="divider"></span>
+    <button id="share" class="metal" aria-label="Share topology"><i data-icon="share" data-size="16"></i><span>Share</span></button>
+  </div>
+</header>
+<main>
+  <section id="board" aria-label="Network topology">
+    <canvas class="substrate" aria-hidden="true"></canvas>
+    <canvas class="motion" tabindex="0" aria-label="Interactive topology. Drag nodes, tap devices to edit, or open Topology for a device list."></canvas>
+    <div class="tools">
+      <div class="rack" role="group" aria-label="Canvas tools">
+        <button id="select" aria-label="Select" title="Select (V)" aria-pressed="true"><i data-icon="cursor" data-size="19"></i></button>
+        <button id="pan" aria-label="Pan" title="Pan (H)"><i data-icon="hand" data-size="19"></i></button>
+        <button id="cable" aria-label="Connect devices" title="Connect devices (C)"><i data-icon="cable" data-size="19"></i></button>
+      </div>
+      <button class="metal" id="add"><i data-icon="plus"></i>Add node</button>
+    </div>
+    <div id="patch" hidden></div>
+    <div class="legend"><span><b></b>Allowed</span><span><b></b>Blocked</span></div>
+    <div class="rack zoom">
+      <button aria-label="Zoom out" title="Zoom out" id="minus"><i data-icon="minus" data-size="16"></i></button>
+      <button aria-label="Reset zoom" title="Reset zoom" id="zoom-value">100%</button>
+      <button aria-label="Zoom in" title="Zoom in" id="plus"><i data-icon="plus" data-size="16"></i></button>
+      <span class="divider"></span>
+      <button aria-label="Fit topology" title="Fit topology (F)" id="fit"><i data-icon="fit"></i></button>
+    </div>
+    <div id="no-route" hidden>Connect a gateway to a server to send traffic.</div>
+  </section>
+  <aside>
+    <section class="controls">
+      <h2><i data-icon="sliders"></i>Simulation <span id="status"></span></h2>
+      <label for="scenario">Scenario</label>
+      <button class="inset" id="scenario"></button>
+      <div class="transport">
+        <button class="primary" id="run"></button>
+        <button class="metal" id="restart" title="Restart simulation" aria-label="Restart simulation"><i data-icon="restart"></i></button>
+        <div class="speed metal">
+          <select id="speed" aria-label="Simulation speed">
+            <option value=".5">0.5×</option><option value="1" selected>1×</option>
+            <option value="2">2×</option><option value="4">4×</option>
+          </select>
+          <i data-icon="down" data-size="14"></i>
+        </div>
+      </div>
+      <button id="briefing" hidden></button>
+    </section>
+    <section class="monitor">
+      <h2><i data-icon="activity" data-size="20"></i>Telemetry</h2>
+      <div class="health stat">
+        <div><i data-icon="heart"></i> Server health</div>
+        <strong><span id="hp">100</span><small> / 100</small></strong>
+      </div>
+      <div class="meter" role="meter" aria-label="Server health HP" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      <div class="trace">
+        <div class="stat"><div><i data-icon="bolt" data-size="16"></i>Throughput</div><strong><span id="throughput">0</span> <small>Mbps</small></strong></div>
+        <canvas id="rate" aria-label="Throughput history"></canvas>
+      </div>
+      <div class="trace">
+        <div class="stat"><div><i data-icon="clock" data-size="16"></i>Latency</div><strong><span id="latency">0</span> <small>ms</small></strong></div>
+        <canvas id="delay" aria-label="Latency history"></canvas>
+      </div>
+    </section>
+    <section class="defense">
+      <h2><i data-icon="trophy" data-size="19"></i>Defense score</h2>
+      <div class="points"><strong id="score">0</strong><button id="rank" title="Campaign ranks">Rank D</button></div>
+      <div class="counts"><div>Allowed <b id="allowed">0</b></div><div>Blocked <b id="blocked">0</b></div></div>
+    </section>
+  </aside>
+  <section id="log">
+    <div class="log-bar">
+      <h2><i data-icon="terminal" data-size="20"></i>Packet log</h2>
+      <div class="log-actions">
+        <div class="filter metal"><i data-icon="filter" data-size="14"></i>
+          <select id="filter" aria-label="Filter packets">
+            <option value="">All packets</option><option value="ALLOW">Allowed</option><option value="DROP">Blocked</option>
+            <option value="malicious">Malicious</option>
+            <optgroup id="protocol-options" label="Protocol"></optgroup>
+          </select><i data-icon="down" data-size="13"></i>
+        </div>
+        <span class="divider"></span>
+        <button class="plain" id="freeze" title="Freeze log" aria-label="Freeze log"><i data-icon="pause" data-size="15"></i></button>
+        <button class="plain" id="clear" title="Clear log" aria-label="Clear log"><i data-icon="trash" data-size="16"></i></button>
+        <button class="plain" id="expand" title="Expand log" aria-label="Expand log"><i data-icon="expand" data-size="16"></i></button>
+      </div>
+    </div>
+    <div class="rows">
+      <table>
+        <thead><tr><th>Time</th><th>Source IP</th><th>Destination IP</th><th>Protocol</th><th>Port</th><th>Action</th><th aria-label="Inspect"></th></tr></thead>
+        <tbody id="packets"></tbody>
+      </table>
+      <div id="empty" hidden>No matching packets yet</div>
+    </div>
+  </section>
+</main>
+<dialog id="panel" aria-labelledby="title"></dialog>
+<div role="status" id="toast" hidden></div>
+<noscript>Enable JavaScript to run PacketForge.</noscript>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
