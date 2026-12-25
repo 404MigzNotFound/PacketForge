@@ -1,8 +1,8 @@
 import {devices} from '../core/devices.js'
 import {Camera,locationOf,distance,clamp} from './camera.js'
-import {cable} from './cables.js'
-import {shoreline,sea,terrain,landscape,shape,inside} from './terrain.js'
-import {drawCable,paintDevice,label,surface,drawParcel,lighting,impact,waveMap,ripples,sailboat} from './layers.js'
+import {cable,allocatePorts} from './cables.js'
+import {outline,grid,workbench,shape} from './terrain.js'
+import {drawCable,drawPlug,paintDevice,label,surface,drawParcel,lighting,impact} from './layers.js'
 
 const frameOf=a=>({x:a.x,y:a.y,scale:a.scale})
 const night=()=>document.documentElement.dataset.theme==='night'
@@ -34,7 +34,7 @@ export class Board {
     for (const type in devices) {
       const sprite=new Image()
       sprite.onload=()=>{this.dirty=true}
-      sprite.src=new URL('../assets/'+type+'.svg?studio=3',import.meta.url)
+      sprite.src=new URL('../assets/'+type+'.svg?bench=1',import.meta.url)
       this.sprites[type]=sprite
     }
     Promise.all([document.fonts.load('800 13px "Plus Jakarta Sans"'),document.fonts.load('550 11px "JetBrains Mono"')]).then(()=>this.dirty=true)
@@ -102,11 +102,19 @@ export class Board {
   setDrag(node) {
     if(this.dragging!==node) {
       this.dragging=node;this.dirty=true
+      this.dragImage=null
+      const img=node&&this.sprites[node.type]
+      if(img?.naturalWidth) {
+        // Keep moving a detailed rack independent of the SVG drawing cost.
+        const k=clamp(Math.ceil(this.dpr*this.camera.scale),1,4)
+        this.dragImage=surface(176*k,198*k)
+        this.dragImage.getContext('2d').drawImage(img,0,0,176*k,198*k)
+      }
     }
   }
   wire(link) {
     const {a,b}=link
-    const wire=cable(this.positions.get(a),this.positions.get(b),this.camera.vertical)
+    const wire=cable(this.positions.get(a),this.positions.get(b),this.camera.vertical,this.ports.get(link))
     this.routes.set(a+'-'+b,{link,wire,reverse:false})
     this.routes.set(b+'-'+a,{link,wire,reverse:true})
     return wire
@@ -125,7 +133,7 @@ export class Board {
     }
     const dark=this.dark=night()
     this.snapshot=frameOf(a)
-    sea(this.water,a)
+    grid(this.water,a)
     const c=this.cache.getContext('2d')
     c.setTransform(dpr,0,0,dpr,0,0)
     c.clearRect(0,0,w+1,h+1)
@@ -137,16 +145,9 @@ export class Board {
     this.labels.length=0
     for(const n of net.nodes) this.positions.set(n.id,a.project(locationOf(n)))
     const nodes=Array.from(this.positions.values())
-    const original=shoreline(a,nodes,true)
-    const starter=net.nodes.filter(n=>locationOf(n)!==n).length>=4 && nodes.every(p=>
-      inside(p.x,p.y,original)&&inside(p.x+60,p.y,original)&&inside(p.x-60,p.y,original)&&inside(p.x,p.y+36,original))
-    this.coast=starter?original:shoreline(a,nodes,false)
-    this.waves=waveMap({
-      minX:(-a.x-pad)/a.scale,minY:(-a.y-pad)/a.scale,
-      maxX:(this.w-a.x+pad)/a.scale,maxY:(this.h-a.y+pad)/a.scale
-    },this.coast)
-    terrain(c,this.coast,dark)
-    const wires=[]
+    workbench(c,outline(nodes),nodes,dark)
+    this.ports=allocatePorts(net,this.positions)
+    const plugs=[]
     this.movingLinks=[]
     for(const l of net.links) {
       const wire=this.wire(l)
@@ -155,18 +156,17 @@ export class Board {
         this.movingLinks.push(l)
       } else {
         drawCable(c,wire,l.kind)
-        wires.push(wire)
+        plugs.push({wire,kind:l.kind})
       }
     }
-    landscape(c,this.coast,nodes,wires,starter,a.vertical,dark,p=>a.project(p))
     this.order=net.nodes.slice().sort((u,v)=>this.positions.get(u.id).y-this.positions.get(v.id).y)
     for(const n of this.order) {
       if(this.dragging!==n) paintDevice(c,n,this.positions.get(n.id),this.sprites[n.type],dark)
     }
+    for(const {wire,kind} of plugs) for(const end of wire.ends) drawPlug(c,end,kind)
     for(const n of this.order) if(this.dragging!==n) {
       this.labels.push(label(c,n,this.positions.get(n.id),this.linked.has(n.id),a.scale,dark,a.vertical))
     }
-    this.boat=starter&&!a.vertical?a.project({x:-460,y:160}):null
     const backing=this.back.getContext('2d')
     backing.globalCompositeOperation='copy'
     backing.drawImage(this.cache,0,0)
@@ -180,7 +180,7 @@ export class Board {
     const x=a.x-(s.x+this.pad)*scale,y=a.y-(s.y+this.pad)*scale
     if(x!==this.tx || y!==this.ty || scale!==this.ts) {
       this.back.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')'
-      sea(this.water,a)
+      grid(this.water,a)
       this.tx=x;this.ty=y;this.ts=scale;this.movedAt=now
     }
     if(x>0 || y>0 || x+(this.w+2*this.pad)*scale<this.w || y+(this.h+2*this.pad)*scale<this.h ||
@@ -203,8 +203,12 @@ export class Board {
     }
     for(const node of [...this.order||[]].reverse()) {
       const p=this.positions.get(node.id),x=point.x-p.x,y=point.y-p.y
-      const top={switch:-83,router:-98,db:-99,firewall:-111}[node.type]??-108
-      if(Math.abs(x)<(y<-55?44:59)&&y>=top&&y<=32) return {node}
+      const {type}=node
+      const top={gateway:-143,router:-62,firewall:-84,switch:-68,dns:-106,web:-141,db:-129}[type]
+      const wide=type==='router'||type==='switch'||type==='firewall'
+      if(type==='router'&&((Math.abs(x+25-(y+56)*.14)<7&&y>=-136&&y<-53)||
+          (Math.abs(x-61+(y+19)*.14)<7&&y>=-98&&y<-16))) return {node}
+      if(Math.abs(x)<(wide?73:56)&&y>=top&&y<=34) return {node}
     }
     for(const {link,wire,reverse} of this.routes.values()) {
       if(!reverse && wire.hit(point,Math.max(10,9/a.scale))) return {link}
@@ -230,13 +234,15 @@ export class Board {
     c.save()
     c.translate(a.x,a.y);c.scale(a.scale,a.scale)
     c.lineCap=c.lineJoin='round'
-    ripples(c,this.waves,time,dark)
-    if(this.boat) sailboat(c,this.boat.x,this.boat.y,time,dark)
     if(dragging) {
       const point=a.project(locationOf(dragging))
       this.positions.set(dragging.id,point)
       for(const link of this.movingLinks) drawCable(c,this.wire(link),link.kind)
-      paintDevice(c,dragging,point,this.sprites[dragging.type],dark)
+      paintDevice(c,dragging,point,this.dragImage||this.sprites[dragging.type],dark)
+      for(const link of this.movingLinks) {
+        const {wire}=this.routes.get(link.a+'-'+link.b)
+        for(const end of wire.ends) drawPlug(c,end,link.kind)
+      }
       label(c,dragging,point,this.linked.has(dragging.id),a.scale,dark,a.vertical)
     }
     const highlight=(node,color)=>{

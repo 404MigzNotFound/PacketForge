@@ -1,53 +1,108 @@
 import {distance,clamp} from './camera.js'
 
-// Follow the two ground-plane axes. Both packet sampling and hit testing use
-// this same rounded polyline in projected island coordinates.
-export function cable(start,end,vertical=false) {
-  const dx=end.x-start.x,dy=end.y-start.y
-  const len=Math.hypot(dx,dy)
-  const trim=Math.min(len*.28,vertical?46:55)
-  const axis=dy>=0?1:-1
-  const slope=vertical ? .58 : .5
-  let corner
-  if(Math.abs(dx)<Math.abs(dy)/slope*.55) {
-    const bend=Math.min(96,Math.abs(dy)*.42)
-    corner={x:(start.x+end.x)/2-bend,y:(start.y+end.y)/2}
-  } else {
-    const t=clamp(.5+Math.abs(dy)/(2*Math.abs(dx||1)*slope),.5,1)
-    corner={x:start.x+dx*t,y:start.y+Math.abs(dx)*t*slope*axis}
-    if(Math.abs(Math.abs(dy)-Math.abs(dx)*slope)<Math.max(14,Math.abs(dx)*.24)) {
-      corner={x:start.x+dx/2,y:start.y+dy/2}
+// Jack centers in each SVG's local coordinate system. The first list faces
+// the left edge of the chassis, the second faces the right.
+const switchPorts=Array.from({length:24},(_,i)=>{
+  const u=9.5+Math.floor(i/2)*7.8
+  return [u-71,-23+u*.5-(i%2?8:18)]
+})
+const sockets={
+  gateway:[[[-36,-15],[-20,-7]],[[35,-8.5],[18,0]]],
+  router:[[[-58,-22],[-41,-13.5]],[[57,3.5]]],
+  firewall:[[[-52,-15],[-35,-6.5]],[[51,-2.5],[38,4]]],
+  switch:[switchPorts,[[60,.5],[44,11.5]]],
+  dns:[[[-41,-14.5],[-26,-7]],[[40,-8]]],
+  web:[[[-42,-15],[-28,-8]],[[37,-7.5]]],
+  db:[[[-46,-12.5],[-32,-5.5]],[[42,-6.5]]]
+}
+const widths={gateway:48,router:71,firewall:68,switch:78,dns:52,web:53,db:57}
+
+// Allocate once per topology redraw. Ports remain fixed through a drag.
+export function allocatePorts(net,positions) {
+  const ports=new Map(),groups=new Map(net.nodes.map(n=>[n.id,[]]))
+  for(const link of net.links) {
+    const a=positions.get(link.a),b=positions.get(link.b)
+    const dx=b.x-a.x,dy=b.y-a.y
+    const sameSide=Math.abs(dx)<126&&Math.abs(dy)>70
+    const flank=dx*Math.sign(dy)>35?1:0
+    const pair=[]
+    ports.set(link,pair)
+    groups.get(link.a).push({dy,side:sameSide?flank:dx>0?1:0,pair,index:0})
+    groups.get(link.b).push({dy:-dy,side:sameSide?flank:dx<0?1:0,pair,index:1})
+  }
+  for(const node of net.nodes) {
+    const used=[0,0],jacks=sockets[node.type]
+    for(const edge of groups.get(node.id).sort((a,b)=>a.dy-b.dy)) {
+      let s=edge.side
+      if(used[s]>=jacks[s].length&&used[1-s]<jacks[1-s].length) s=1-s
+      const [x,y]=jacks[s][used[s]++%jacks[s].length]
+      edge.pair[edge.index]={x,y,dir:s?1:-1,width:widths[node.type]}
     }
   }
-  const toward=(a,b,amount)=>{
-    const k=amount/(distance(a,b)||1)
-    return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k}
-  }
-  const offset=(p,q)=>toward(p,q,Math.min(trim,distance(p,q)*.67))
-  const a=offset(start,corner),b=offset(end,corner)
-  const radius=Math.min(17,distance(a,corner)*.6,distance(corner,b)*.6)
-  const p=toward(corner,a,radius),q=toward(corner,b,radius)
+  return ports
+}
+
+function plug(point,port) {
+  const {dir}=port
+  const length=Math.max(17,port.width-dir*port.x+6)
+  const x=point.x+port.x,y=point.y+port.y
+  return {x,y,dir,length,exit:{x:x+dir*length,y:y+length*.16}}
+}
+
+// Rounded strain reliefs, a service loop for same-side sockets, and an
+// arc-length lookup shared by cable rendering, hit testing and packet motion.
+export function cable(start,end,vertical=false,ports) {
+  const side=start.x<=end.x?1:-1
+  const pad=Math.min(distance(start,end)*.22,vertical?46:55)
+  const a=plug(start,ports?.[0]??{x:pad*side,y:0,dir:side,width:pad})
+  const b=plug(end,ports?.[1]??{x:-pad*side,y:0,dir:-side,width:pad})
+  const u=a.exit,v=b.exit
+  const dx=v.x-u.x,dy=v.y-u.y
   const points=[]
-  function push(x,y) {
+  function push({x,y}) {
     const last=points.at(-1)
     const d=last?last.d+Math.hypot(last.x-x,last.y-y):0
-    if(!last || d>last.d+.00001) points.push({x,y,d})
+    if(!last||d>last.d+.00001) points.push({x,y,d})
   }
-  push(a.x,a.y)
-  for(let i=0;i<=8;i++) {
-    const t=i/8,u=1-t
-    push(p.x*u*u+2*corner.x*u*t+q.x*t*t,p.y*u*u+2*corner.y*u*t+q.y*t*t)
+  function curve(p,q,r,s,n=12) {
+    for(let i=1;i<=n;i++) {
+      const t=i/n,k=1-t
+      push({x:p.x*k*k*k+3*q.x*k*k*t+3*r.x*k*t*t+s.x*t*t*t,
+        y:p.y*k*k*k+3*q.y*k*k*t+3*r.y*k*t*t+s.y*t*t*t})
+    }
   }
-  push(b.x,b.y)
-  if(points.length<2) push(a.x+1,a.y)
+  push(a);push(u)
+  if(a.dir===b.dir) {
+    const out=a.dir>0?Math.max(u.x,v.x):Math.min(u.x,v.x)
+    const x=out+a.dir*clamp(Math.abs(dy)*.05,10,26)
+    const radius=Math.min(26,Math.abs(dy)*.35)*Math.sign(dy)
+    curve(u,{x:u.x+a.dir*14,y:u.y+2},{x,y:u.y+3},{x,y:u.y+radius},7)
+    push({x,y:v.y-radius})
+    curve({x,y:v.y-radius},{x,y:v.y+3},{x:v.x+b.dir*14,y:v.y+2},v,7)
+  } else if(dx*a.dir < -32||(Math.abs(dx)<12&&Math.abs(dy)<56)) {
+    const y=Math.max(start.y,end.y)+48
+    const middle={x:(u.x+v.x)/2,y}
+    curve(u,{x:u.x+a.dir*28,y:u.y+6},{x:u.x+a.dir*26,y},middle)
+    curve(middle,{x:v.x+b.dir*26,y},{x:v.x+b.dir*28,y:v.y+6},v)
+  } else {
+    const reach=clamp(Math.abs(dx)*.32,10,62)
+    const bow=Math.abs(dy)<Math.abs(dx)*.25?Math.min(54,Math.abs(dx)*.33):3
+    curve(u,{x:u.x+a.dir*reach,y:u.y+bow},{x:v.x+b.dir*reach,y:v.y+bow},v)
+  }
+  push(b)
+  if(points.length<2) push({x:a.x+1,y:a.y})
   const length=points.at(-1).d
+  for(let i=1;i<points.length;i++) {
+    const p=points[i-1],q=points[i]
+    q.angle=Math.atan2(q.y-p.y,q.x-p.x)
+  }
   function at(fraction) {
     const d=clamp(fraction,0,1)*length
     for(let i=1;i<points.length;i++) {
-      const v=points[i-1],w=points[i]
-      if(w.d<d) continue
-      const t=(d-v.d)/(w.d-v.d)
-      return {x:v.x+(w.x-v.x)*t,y:v.y+(w.y-v.y)*t,angle:Math.atan2(w.y-v.y,w.x-v.x)}
+      const p=points[i-1],q=points[i]
+      if(q.d<d) continue
+      const t=(d-p.d)/(q.d-p.d)
+      return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t,angle:q.angle}
     }
   }
   function hit(p,margin) {
@@ -58,5 +113,5 @@ export function cable(start,end,vertical=false) {
     }
     return false
   }
-  return {points,at,hit,length}
+  return {points,at,hit,length,ends:[a,b]}
 }

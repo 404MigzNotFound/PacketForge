@@ -4,9 +4,9 @@ export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 // Display positions for the original starter anchors. Shared networks retain
 // their original coordinates. A moved device uses its free-form position.
 const campus={
-  gateway:[-408,0,-438,-20], router:[-208,0,-244,77],
-  firewall:[-8,0,-50,-20], switch:[192,0,144,77],
-  dns:[410,-183,144,-133], web:[410,0,354,-55], db:[410,183,365,128]
+  gateway:[-408,0,-438,-20], router:[-208,0,-244,96],
+  firewall:[-8,0,-50,-36], switch:[192,0,144,84],
+  dns:[410,-183,144,-133], web:[410,0,354,-55], db:[410,183,365,151]
 }
 export function locationOf(node) {
   const slot=campus[node.type]
@@ -40,14 +40,14 @@ export class Camera {
   }
   fit(nodes,width,height) {
     this.vertical=width<680 && width<height*1.38
-    this.stretch=this.vertical?1:clamp(width/Math.max(1,height)*.49,.88,1.31)
+    this.stretch=this.vertical?1:clamp(width/Math.max(1,height-100)*.465,1,1.42)
     const points=nodes.length?nodes.map(n=>this.project(n)):[{x:0,y:0}]
     const xs=points.map(p=>p.x),ys=points.map(p=>p.y)
     const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
-    const available=Math.max(135,height-(this.vertical?133:44))
+    const available=Math.max(135,height-(this.vertical?152:102))
     const wide=Math.max(140,width-(this.vertical?14:28))/(right-left+(this.vertical?223:268)*this.stretch)
     this.scale=this.base=Math.min(1.45,wide,available/(bottom-top+(this.vertical?217:265)))
     this.x=width/2-(left+right)*this.scale/2
-    this.y=height/2-((top+bottom)/2-4)*this.scale+(this.vertical?6:0)
+    this.y=height/2-((top+bottom)/2+(this.vertical?-4:10))*this.scale+(this.vertical?6:0)
   }
 }

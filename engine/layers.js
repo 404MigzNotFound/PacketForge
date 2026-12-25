@@ -1,4 +1,4 @@
-import {ink,shape,line,oval,noise,inside} from './terrain.js'
+import {ink,shape,line,oval,noise} from './terrain.js'
 import {clamp} from './camera.js'
 
 export function surface(w,h) {
@@ -6,56 +6,94 @@ export function surface(w,h) {
   layer.width=w;layer.height=h
   return layer
 }
+
 export function drawCable(c,wire,kind) {
+  c.save()
+  const fiber=kind==='fiber'
   c.lineJoin=c.lineCap='round'
   c.beginPath()
-  for(const p of wire.points) c.lineTo(p.x,p.y)
-  for(const [color,width] of [['#93895c',21],['#f7d99a',18],['#b8945e',13],['#493f32',10],['#343832',7],[kind==='fiber'?'#62ada7':'#da8853',4]]) {
+  for(const p of wire.points)c.lineTo(p.x,p.y+3)
+  c.strokeStyle='#0d1518a1';c.lineWidth=11;c.stroke()
+  c.beginPath()
+  for(const p of wire.points)c.lineTo(p.x,p.y)
+  function strand(color,width) {
     c.strokeStyle=color;c.lineWidth=width;c.stroke()
   }
-  for(let i=9;i<wire.length-3;i+=29) {
-    const p=wire.at(i/wire.length)
-    c.save();c.translate(p.x,p.y);c.rotate(p.angle)
-    for(const dir of [-1,1]) {
-      c.fillStyle='#564a39';c.fillRect(-2,dir*6.5-1.8,4,3.6)
-      c.fillStyle='#f7d892';c.fillRect(-1,dir*6.5-1.3,2,2.6)
+  if(fiber) {
+    strand('#75ebcb20',20);strand('#97fada30',14)
+    strand('#151f28',10);strand('#307872',7.5)
+    strand('#62d6ac',4.5);strand('#d3ffdb',2)
+  } else {
+    strand('#111d24',10.6);strand('#7f4333',8.1);strand('#db7440',6.2)
+    c.beginPath()
+    const step=Math.max(4.6,wire.length/220)
+    for(let d=2;d<wire.length;d+=step) {
+      const p=wire.at(d/wire.length),u=Math.cos(p.angle),v=Math.sin(p.angle)
+      c.moveTo(p.x-u*1.7-v*3,p.y-v*1.7+u*3)
+      c.lineTo(p.x+u*1.7+v*3,p.y+v*1.7-u*3)
     }
-    c.restore()
-  }
-  for(const t of [0,1]) {
-    const p=wire.at(t)
-    c.save();c.translate(p.x,p.y);c.rotate(p.angle)
-    c.fillStyle='#413c31';c.fillRect(-8,-7,16,14)
-    c.fillStyle='#c1bb99';c.fillRect(-7,-5,14,6)
-    c.fillStyle='#786e5b';c.fillRect(-5,-5,3,9);c.fillRect(2,-5,3,9)
-    c.restore()
-  }
-}
-
-export function paintDevice(c,n,p,img,night) {
-  if(!img?.naturalWidth)return
-  c.save()
-  c.translate(p.x,p.y)
-  oval(c,10,7,72,26,'#644a2644')
-  shape(c,[[-59,3],[8,39],[80,3],[61,-20],[0,-33]],'#39472155')
-  if(img?.naturalWidth) {
-    if(night) c.filter='brightness(78%) saturate(85%)'
-    c.drawImage(img,-76,-135,152,174)
-    c.filter='none'
+    strand('#833e2a',1.65)
+    c.beginPath()
+    for(let d=2;d<wire.length;d+=step) {
+      const p=wire.at(d/wire.length),u=Math.cos(p.angle),v=Math.sin(p.angle)
+      c.moveTo(p.x+u*1.4+v*.6,p.y+v*1.4-u*.6)
+      c.lineTo(p.x-u*.3+v*2.7,p.y-v*.3-u*2.7)
+    }
+    strand('#ffc283',1.5)
   }
   c.restore()
 }
 
+// The jacket is behind the hardware. Draw its plug and strain relief over the
+// front metalwork, exactly at the two points used by wire.at(0) and wire.at(1).
+export function drawPlug(c,end,kind) {
+  const fiber=kind==='fiber'
+  const {x,y,length,dir}=end
+  c.save();c.translate(x,y);c.transform(dir,.16,0,1,0,0)
+  if(length>16) {
+    line(c,[[9,0],[length,0]],'#19232b',9.5)
+    line(c,[[9,0],[length,0]],fiber?'#48aa99':'#cc6a3c',6.8)
+    line(c,[[10,-1],[length,-1]],fiber?'#c7ffdf':'#ffa76b',2)
+    if(!fiber) for(let i=17;i<length-1;i+=4.6) line(c,[[i-1,2.5],[i+1,-2.5]],'#904631',1.25)
+  }
+  shape(c,[[-1,-4],[4,-7],[11,-6],[12,3],[7,6],[0,5]],fiber?'#8eaba8':'#c2b89c',ink,1.35)
+  shape(c,[[0,-4],[4,-6],[10,-5],[7,-3]],'#eff0db')
+  if(!fiber) {
+    for(let i=1;i<=5;i+=1.6)line(c,[[i,-2],[i,2]],'#9f6328',.9)
+    line(c,[[2,-4],[6,-8],[12,-8]],'#e7dabe',1.4)
+  }
+  shape(c,[[7,-5],[13,-5],[17,-3],[17,3],[13,5],[7,5]],fiber?'#2d817d':'#b55132',ink,1.35)
+  line(c,[[8,-3.5],[13,-3.5],[16,-2]],fiber?'#8cebd2':'#ffae65',1.8)
+  for(let i=9;i<16;i+=2.5)line(c,[[i,-1],[i,3]],ink,1)
+  c.restore()
+}
+
+export function paintDevice(c,n,p,img,night) {
+  if(!img?.width)return
+  c.save()
+  c.translate(p.x,p.y)
+  const wide=['switch','router','firewall'].includes(n.type)
+  const size=wide?74:57
+  const reach=wide?16:34
+  const skew=wide?20:3
+  shape(c,[[-size,0],[skew,33],[size+reach,11],[size+reach-8,-10],[8,-30]],'#10161960')
+  oval(c,6,5,size,24,'#09161650')
+  oval(c,1,3,size*.86,21,'#0a121796')
+  if(night)c.filter='brightness(79%) saturate(82%)'
+  c.drawImage(img,-88,-153,176,198)
+  c.restore()
+}
+
 export function label(c,n,p,online,scale,night,compact) {
-  const k=clamp((compact ? .79 : 1)/scale,.82,compact?1.96:1.18)
+  const k=clamp((compact ? .74 : 1)/scale,.82,compact?1.96:1.18)
   c.save()
   c.font='800 13.5px "Plus Jakarta Sans",sans-serif'
   const name=n.name.length>20?n.name.slice(0,19)+'…':n.name
   const w=Math.max(98,Math.min(163,c.measureText(name).width+31))
   const h=39
   const side=compact?({gateway:-1,router:1,firewall:-1,switch:1}[n.type]||0):0
-  const x=p.x+side*(59+w*k/2)
-  const y=side?p.y-21-h*k/2:p.y+32
+  const x=p.x+side*((n.type==='router'?73:59)+w*k/2)-(compact&&n.type==='dns'?18:0)
+  const y=side?p.y-(n.type==='switch'?60:21)-h*k/2:p.y+(n.type==='web'?30:37)
   c.translate(x,y);c.scale(k,k)
   c.fillStyle='#2f362d45'
   c.beginPath();c.roundRect(-w/2,3,w,h,10);c.fill()
@@ -72,30 +110,61 @@ export function label(c,n,p,online,scale,night,compact) {
   return {x:x-w*k/2,y,w:w*k,h:h*k,node:n}
 }
 
-const ledPoints={
-  gateway:[[-13,-7],[21,-105]],router:[[-6,-6],[23,-105],[-33,-109]],
-  firewall:[[-25,-10],[-14,-2]],switch:[[-49,-11],[-25,0],[35,-70]],
-  dns:[[27,-28],[-37,-61]],web:[[-3,-24],[-3,-9]],db:[[17,-56],[24,-34],[17,-9]]
+const lamps={
+  gateway:[[-9, -1.5],[25,-139,1],[26,-21]],
+  router:[[12,12],[16,14],[20,16,1]],
+  firewall:[[-12,13],[-6,16,1],[0,19,1],[59,-14.5,1]],
+  switch:Array.from({length:12},(_,i)=>{
+    const x=9.5+i*7.8
+    return [x-71,-23+x*.5-(i%3?18:8)-4.2,i%4===0]
+  }),
+  dns:[[-40,-29],[-27,-22.5],[-14,-16],[-8,2,1],[39,-21.5,1]],
+  web:Array.from({length:6},(_,i)=>[-12,-82.75+i*11.5,i===4]),
+  db:Array.from({length:10},(_,i)=>[i%2?-5.5:-31.5,(i%2?-56.75:-69.75)+12*Math.floor(i/2),i%3===0])
 }
-export function lighting(c,p,type,night,time,index) {
-  const lights=ledPoints[type]
-  for(let i=0;i<lights.length;i++) {
-    const [x,y]=lights[i]
-    const on=Math.sin(time*(3+i)+index*13+i)>-.45
-    if(!on&&!night) continue
-    const v=type==='firewall'||y<-90?'#ffb55a':'#83f2b0'
-    const a=p.x+x,b=p.y+y
-    if(night) {
-      oval(c,a,b,on?9:5,on?9:5,v+'20')
-      oval(c,a,b,4,4,v+'48')
-    }
-    oval(c,a,b,on?2.25:1.55,on?2.25:1.55,on?v:'#75b58a',ink,.6)
+
+function inspectionGate(c,t,night) {
+  c.save()
+  c.transform(1,.5,0,1,-68,-10)
+  const y=-27+(1+Math.sin(3.8*t))*9
+  c.fillStyle=night?'#fa6b3e45':'#ffac5526'
+  c.fillRect(7,-28,37,20)
+  line(c,[[7,y],[44,y]],'#ff66334d',7)
+  line(c,[[7,y],[44,y]],'#ff742e',3)
+  line(c,[[7,y],[44,y]],'#ffed98',1.2)
+  for(const x of [6,46]) {
+    line(c,[[x,-28],[x,-7]],'#ff9141',1.65)
+    oval(c,x,y,2.2,2.2,'#fffac5')
   }
-  if(type==='web') {
-    for(let i=0;i<3;i++) {
-      const t=(time*.38+i/3)%1
-      oval(c,p.x+24+t*13+Math.sin(t*5)*3,p.y-108-t*38,3+t*6,3+t*5,'rgba(255,252,230,'+(.7-.7*t)+')')
+  c.restore()
+}
+
+export function lighting(c,p,type,night,time,index) {
+  const lights=lamps[type]
+  for(let i=0;i<lights.length;i++) {
+    const [x,y,amber]=lights[i]
+    const on=Math.sin(time*(3.5+i%5)+index*11+i*7)>-.28
+    const v=amber?'#ffb14c':'#65ffad'
+    const a=p.x+x,b=p.y+y
+    const size=type==='switch'?1.35:type==='db'?1.5:1.9
+    if(night||on) oval(c,a,b,size*(night?3.4:2),size*(night?3.4:2),v+(on?'42':'20'))
+    if(type==='web') {
+      line(c,[[a-4,b-2],[a+4,b+2]],on?v:'#356566',2.1)
+    } else oval(c,a,b,size,size,on?v:amber?'#a56935':'#438370',ink,.45)
+  }
+  if(type==='firewall') {
+    c.save();c.translate(p.x,p.y);inspectionGate(c,time,night);c.restore()
+  }
+  if(type==='web') for(const y of [-81,-45]) {
+    c.save();c.transform(1,-.5,0,1,p.x+28,p.y+10+y)
+    c.rotate(time*3.7)
+    c.beginPath()
+    for(let j=0;j<7;j++) {
+      c.rotate(2*Math.PI/7)
+      c.moveTo(1,-6);c.quadraticCurveTo(-3,-9,-1,-12)
     }
+    c.lineWidth=2;c.strokeStyle=night?'#7cc2bd':'#acc6c4';c.stroke()
+    c.restore()
   }
 }
 
@@ -115,7 +184,7 @@ export function drawParcel(c,x,y,angle,bad,inspection,scale,night) {
   c.restore()
 }
 export function impact(c,p,t) {
-  c.save();c.translate(p.x-38,p.y-3)
+  c.save();c.translate(p.x-46,p.y-18)
   c.globalAlpha=1-t
   oval(c,-27*t,-13*Math.sin(t*Math.PI),5*(1-t)+2,4,'#ed7644','#88371f')
   for(let j=0;j<11;j++) {
@@ -127,50 +196,5 @@ export function impact(c,p,t) {
     c.strokeStyle='#9a472b';c.lineWidth=1;c.strokeRect(-3,-3,6,6)
     c.restore()
   }
-  c.restore()
-}
-
-export function waveMap(view,coast) {
-  const {minX,minY,maxX,maxY}=view
-  const step=Math.max(90,(maxX-minX)/20,(maxY-minY)/12)
-  const samples=[]
-  for(let i=Math.floor(minX/step);i<=maxX/step;i++) for(let j=Math.floor(minY/step);j<=maxY/step;j++) {
-    const n=17*i+j*3
-    const x=i*step+noise(n)*step
-    const y=j*step+noise(n+1)*step
-    if(inside(x,y,coast)||inside(x,y-38,coast)) continue
-    samples.push({x,y,n,length:5+noise(n+2)*10,star:noise(n)<.12})
-  }
-  return samples
-}
-
-export function ripples(c,samples,time,night) {
-  const water=night?'#c4efe444':'#fcfff0ac'
-  for(const sample of samples) {
-    const {n,length}=sample
-    const x=sample.x+3*Math.sin(time*.52+n)
-    const y=sample.y-1.7*Math.cos(time+n*.7)
-    c.globalAlpha=.58+.32*Math.sin(time+n)
-    line(c,[[x-length,y],[x+length,y]],water,2.5)
-    line(c,[[x+5,y+5],[x+11,y+5]],water,1.8)
-    if(sample.star) {
-      line(c,[[x+18,y-9],[x+18,y-1]],water,2)
-      line(c,[[x+14,y-5],[x+22,y-5]],water,2)
-    }
-  }
-  c.globalAlpha=1
-}
-
-export function sailboat(c,x,y,time,night) {
-  c.save();c.translate(x+Math.sin(time*.4)*5,y+Math.sin(1.35*time)*1.7)
-  oval(c,0,4,29,7,'#396a644a')
-  line(c,[[-27,1],[-30,3],[-25,6],[-17,7]],'#e5fff4',2)
-  line(c,[[15,6],[30,3]],'#e5fff4',2)
-  c.rotate(Math.sin(time*.8)*.055-.06)
-  shape(c,[[-24,-6],[24,-6],[16,3],[-16,3]],'#cf6946','#574838',1.8)
-  line(c,[[0,-2],[0,-53]],'#5f5037',2.5)
-  shape(c,[[3,-48],[22,-12],[3,-12]],night?'#dab885':'#fff5d6','#63594a')
-  shape(c,[[-4,-38],[-20,-12],[-4,-12]],'#f5ba69','#66523b')
-  shape(c,[[1,-54],[13,-51],[1,-47]],'#eb7346','#64382b',1)
   c.restore()
 }
