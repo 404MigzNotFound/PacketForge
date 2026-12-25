@@ -18,7 +18,7 @@ export class Board {
   constructor(root,sim) {
     this.root=root
     this.sim=sim
-    this.canvas=root.querySelector('canvas')
+    this.canvas=root.querySelector('.motion')
     this.ctx=this.canvas.getContext('2d')
     this.back=root.querySelector('.substrate')
     for (const type in devices) {
