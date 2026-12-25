@@ -7,7 +7,7 @@ export const allowAll = {action:'ALLOW', protocol:'ANY', source:any, port:'*'}
 export function readRule({action, protocol, source, port}) {
   if (!['ALLOW','DROP'].includes(action) || !['ANY',...protocols].includes(protocol)) throw Error('Choose an action and protocol.')
   if (!cidr(source)) throw Error('Use a source CIDR such as 192.0.2.0/24.')
-  if (port !== '*' && (!/^[1-9]\d{0,4}$/.test(port) || +port > 65535)) throw Error('Use a port from 1 to 65535 or * for any port.')
+  if (port !== '*' && (!['number','string'].includes(typeof port) || !/^[1-9]\d{0,4}$/.test(port) || +port > 65535)) throw Error('Use a port from 1 to 65535 or * for any port.')
   if (['ICMP','ARP'].includes(protocol) && port !== '*') throw Error('Use * for protocols without ports.')
   return {action, protocol, source, port:String(port)}
 }
