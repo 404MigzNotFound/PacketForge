@@ -1,8 +1,8 @@
 import {devices} from '../core/devices.js'
 import {Camera,locationOf,distance,clamp} from './camera.js'
 import {cable} from './cables.js'
-import {shoreline,sea,terrain,landscape,shape} from './terrain.js'
-import {drawCable,paintDevice,label,surface,drawParcel,lighting,impact,ripples,sailboat} from './layers.js'
+import {shoreline,sea,terrain,landscape,shape,inside} from './terrain.js'
+import {drawCable,paintDevice,label,surface,drawParcel,lighting,impact,waveMap,ripples,sailboat} from './layers.js'
 
 const frameOf=a=>({x:a.x,y:a.y,scale:a.scale})
 const night=()=>document.documentElement.dataset.theme==='night'
@@ -25,6 +25,7 @@ export class Board {
 
   constructor(root,sim) {
     this.root=root
+    this.water=document.getElementById('water')
     this.sim=sim
     this.canvas=root.querySelector('.motion')
     this.ctx=this.canvas.getContext('2d')
@@ -122,9 +123,10 @@ export class Board {
     }
     const dark=this.dark=night()
     this.snapshot=frameOf(a)
-    const c=this.cache.getContext('2d',{alpha:false})
+    sea(this.water,a)
+    const c=this.cache.getContext('2d')
     c.setTransform(dpr,0,0,dpr,0,0)
-    sea(c,w,h,a.x+pad,a.y+pad,a.scale,dark)
+    c.clearRect(0,0,w+1,h+1)
     c.translate(a.x+pad,a.y+pad)
     c.scale(a.scale,a.scale)
     this.positions.clear()
@@ -133,8 +135,14 @@ export class Board {
     this.labels.length=0
     for(const n of net.nodes) this.positions.set(n.id,a.project(locationOf(n)))
     const nodes=Array.from(this.positions.values())
-    const starter=net.nodes.length===7 && net.nodes.every(n=>locationOf(n)!==n)
-    this.coast=shoreline(a,nodes,starter)
+    const original=shoreline(a,nodes,true)
+    const starter=net.nodes.filter(n=>locationOf(n)!==n).length>=4 && nodes.every(p=>
+      inside(p.x,p.y,original)&&inside(p.x+60,p.y,original)&&inside(p.x-60,p.y,original)&&inside(p.x,p.y+36,original))
+    this.coast=starter?original:shoreline(a,nodes,false)
+    this.waves=waveMap({
+      minX:(-a.x-pad)/a.scale,minY:(-a.y-pad)/a.scale,
+      maxX:(this.w-a.x+pad)/a.scale,maxY:(this.h-a.y+pad)/a.scale
+    },this.coast)
     terrain(c,this.coast,dark)
     const wires=[]
     this.movingLinks=[]
@@ -157,7 +165,9 @@ export class Board {
       this.labels.push(label(c,n,this.positions.get(n.id),this.linked.has(n.id),a.scale,dark,a.vertical))
     }
     this.boat=starter&&!a.vertical?a.project({x:-460,y:160}):null
-    this.back.getContext('2d',{alpha:false}).drawImage(this.cache,0,0)
+    const backing=this.back.getContext('2d')
+    backing.globalCompositeOperation='copy'
+    backing.drawImage(this.cache,0,0)
     this.dirty=false
   }
 
@@ -168,6 +178,7 @@ export class Board {
     const x=a.x-(s.x+this.pad)*scale,y=a.y-(s.y+this.pad)*scale
     if(x!==this.tx || y!==this.ty || scale!==this.ts) {
       this.back.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')'
+      sea(this.water,a)
       this.tx=x;this.ty=y;this.ts=scale;this.movedAt=now
     }
     if(x>0 || y>0 || x+(this.w+2*this.pad)*scale<this.w || y+(this.h+2*this.pad)*scale<this.h ||
@@ -211,8 +222,7 @@ export class Board {
     c.save()
     c.translate(a.x,a.y);c.scale(a.scale,a.scale)
     c.lineCap=c.lineJoin='round'
-    const view={minX:-a.x/a.scale,minY:-a.y/a.scale,maxX:(this.w-a.x)/a.scale,maxY:(this.h-a.y)/a.scale}
-    ripples(c,view,this.coast,time,dark)
+    ripples(c,this.waves,time,dark)
     if(this.boat) sailboat(c,this.boat.x,this.boat.y,time,dark)
     if(dragging) {
       const point=a.project(locationOf(dragging))
@@ -246,7 +256,7 @@ export class Board {
         c.beginPath();c.moveTo(start.x,start.y);c.lineTo(end.x,end.y);c.stroke();c.setLineDash([])
       }
     }
-    for(const n of this.order)lighting(c,this.positions.get(n.id),n.type,dark,time,n.id)
+    for(const n of this.order)if(this.sprites[n.type]?.naturalWidth)lighting(c,this.positions.get(n.id),n.type,dark,time,n.id)
     this.hits.length=0
     for(const p of sim.active) {
       const from=p.path[p.hop],next=p.path[p.hop+1]
@@ -254,6 +264,7 @@ export class Board {
       if(!route)continue
       const {wire,reverse}=route
       const spot=wire.at(reverse?1-p.phase:p.phase)
+      if(this.labels.some(box=>spot.x>box.x-4&&spot.x<box.x+box.w+4&&spot.y>box.y-1&&spot.y<box.y+box.h+9))continue
       const inspect=next.type==='firewall'&&p.phase>.67 || from.type==='firewall'&&p.phase<.17
       this.hits.push({x:spot.x*a.scale+a.x,y:spot.y*a.scale+a.y-5,packet:p})
       drawParcel(c,spot.x,spot.y,spot.angle+(reverse?Math.PI:0),p.malicious,inspect,a.scale,dark)

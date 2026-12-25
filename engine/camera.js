@@ -6,7 +6,7 @@ export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const campus={
   gateway:[-408,0,-438,-20], router:[-208,0,-244,77],
   firewall:[-8,0,-50,-20], switch:[192,0,144,77],
-  dns:[410,-183,144,-133], web:[410,0,354,-28], db:[410,183,365,128]
+  dns:[410,-183,144,-133], web:[410,0,354,-55], db:[410,183,365,128]
 }
 export function locationOf(node) {
   const slot=campus[node.type]
@@ -44,10 +44,10 @@ export class Camera {
     const points=nodes.length?nodes.map(n=>this.project(n)):[{x:0,y:0}]
     const xs=points.map(p=>p.x),ys=points.map(p=>p.y)
     const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
-    const available=Math.max(135,height-(this.vertical?111:12))
+    const available=Math.max(135,height-(this.vertical?133:44))
     const wide=Math.max(140,width-(this.vertical?14:28))/(right-left+(this.vertical?223:268)*this.stretch)
     this.scale=this.base=Math.min(1.45,wide,available/(bottom-top+(this.vertical?217:265)))
     this.x=width/2-(left+right)*this.scale/2
-    this.y=height/2-((top+bottom)/2-4)*this.scale+(this.vertical?17:0)
+    this.y=height/2-((top+bottom)/2-4)*this.scale+(this.vertical?6:0)
   }
 }

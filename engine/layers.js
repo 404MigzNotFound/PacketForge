@@ -33,6 +33,7 @@ export function drawCable(c,wire,kind) {
 }
 
 export function paintDevice(c,n,p,img,night) {
+  if(!img?.naturalWidth)return
   c.save()
   c.translate(p.x,p.y)
   oval(c,10,7,72,26,'#644a2644')
@@ -46,13 +47,16 @@ export function paintDevice(c,n,p,img,night) {
 }
 
 export function label(c,n,p,online,scale,night,compact) {
-  const k=clamp((compact ? .79 : 1)/scale,.82,compact?1.96:1.32)
-  const y=p.y+32
-  c.save();c.translate(p.x,y);c.scale(k,k)
+  const k=clamp((compact ? .79 : 1)/scale,.82,compact?1.96:1.18)
+  c.save()
   c.font='800 13.5px "Plus Jakarta Sans",sans-serif'
   const name=n.name.length>20?n.name.slice(0,19)+'…':n.name
   const w=Math.max(98,Math.min(163,c.measureText(name).width+31))
   const h=39
+  const side=compact?({gateway:-1,router:1,firewall:-1,switch:1}[n.type]||0):0
+  const x=p.x+side*(59+w*k/2)
+  const y=side?p.y-21-h*k/2:p.y+32
+  c.translate(x,y);c.scale(k,k)
   c.fillStyle='#2f362d45'
   c.beginPath();c.roundRect(-w/2,3,w,h,10);c.fill()
   c.beginPath();c.roundRect(-w/2,0,w,h,10)
@@ -65,13 +69,13 @@ export function label(c,n,p,online,scale,night,compact) {
   c.fillStyle=night?'#e4d4b6':'#526058';c.font='550 11px "JetBrains Mono",monospace'
   c.fillText(n.address.split('/')[0],0,31,w-10)
   c.restore()
-  return {x:p.x-w*k/2,y,w:w*k,h:h*k,node:n}
+  return {x:x-w*k/2,y,w:w*k,h:h*k,node:n}
 }
 
 const ledPoints={
-  gateway:[[-11,-5],[-5,-116]],router:[[-6,-5],[25,-116],[-36,-121]],
-  firewall:[[-25,-10],[-14,-2]],switch:[[-54,-12],[-30,0],[38,-69]],
-  dns:[[27,-28],[-37,-61]],web:[[-4,-28],[-4,-12]],db:[[17,-55],[24,-34],[17,-9]]
+  gateway:[[-13,-7],[21,-105]],router:[[-6,-6],[23,-105],[-33,-109]],
+  firewall:[[-25,-10],[-14,-2]],switch:[[-49,-11],[-25,0],[35,-70]],
+  dns:[[27,-28],[-37,-61]],web:[[-3,-24],[-3,-9]],db:[[17,-56],[24,-34],[17,-9]]
 }
 export function lighting(c,p,type,night,time,index) {
   const lights=ledPoints[type]
@@ -126,20 +130,30 @@ export function impact(c,p,t) {
   c.restore()
 }
 
-export function ripples(c,view,coast,time,night) {
+export function waveMap(view,coast) {
   const {minX,minY,maxX,maxY}=view
   const step=Math.max(90,(maxX-minX)/20,(maxY-minY)/12)
-  const water=night?'#c4efe444':'#fcfff0ac'
+  const samples=[]
   for(let i=Math.floor(minX/step);i<=maxX/step;i++) for(let j=Math.floor(minY/step);j<=maxY/step;j++) {
     const n=17*i+j*3
-    const x=i*step+noise(n)*step+3*Math.sin(time*.52+n)
-    const y=j*step+noise(n+1)*step-1.7*Math.cos(time+n*.7)
+    const x=i*step+noise(n)*step
+    const y=j*step+noise(n+1)*step
     if(inside(x,y,coast)||inside(x,y-38,coast)) continue
-    const length=5+noise(n+2)*10
+    samples.push({x,y,n,length:5+noise(n+2)*10,star:noise(n)<.12})
+  }
+  return samples
+}
+
+export function ripples(c,samples,time,night) {
+  const water=night?'#c4efe444':'#fcfff0ac'
+  for(const sample of samples) {
+    const {n,length}=sample
+    const x=sample.x+3*Math.sin(time*.52+n)
+    const y=sample.y-1.7*Math.cos(time+n*.7)
     c.globalAlpha=.58+.32*Math.sin(time+n)
     line(c,[[x-length,y],[x+length,y]],water,2.5)
     line(c,[[x+5,y+5],[x+11,y+5]],water,1.8)
-    if(noise(n)<.12) {
+    if(sample.star) {
       line(c,[[x+18,y-9],[x+18,y-1]],water,2)
       line(c,[[x+14,y-5],[x+22,y-5]],water,2)
     }

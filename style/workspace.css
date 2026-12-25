@@ -15,8 +15,12 @@ nav [aria-current] i{color:var(--hot)}
 #night{background:var(--soft);border:1.5px solid var(--edge);box-shadow:0 1.5px var(--edge)}
 #night[aria-pressed=true]{color:var(--gold)}
 #night:hover{background:var(--sun)}
-main{display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,22.9vw,365px);grid-template-rows:minmax(0,1fr) clamp(198px,28dvh,340px);grid-template-areas:"map side" "log side";gap:0 var(--gap);padding:0 var(--gap) calc(var(--gap) + 3px) 0;height:calc(100dvh - var(--bar));overflow:hidden;position:relative;isolation:isolate;background:var(--base)}
-#board{grid-area:map;position:relative;isolation:isolate;user-select:none;background:var(--base)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,22.9vw,365px);grid-template-rows:minmax(0,1fr) clamp(198px,28dvh,340px);grid-template-areas:"map side" "log side";gap:0 var(--gap);padding:0 var(--gap) calc(var(--gap) + 3px) 0;height:calc(100dvh - var(--bar));overflow:hidden;position:relative;isolation:isolate;background:linear-gradient(134deg,#cbe3dc 0%,#a1cfc4 47%,#7daea3 90%)}
+[data-theme=night] main{background:linear-gradient(135deg,#536264,#3b5255 52%,#34484c)}
+#water{position:absolute;pointer-events:none;inset:-65% -50%;will-change:transform;z-index:-1;--stroke:#457e7823;
+  background-image:repeating-linear-gradient(26.565deg,transparent 0 47.3px,var(--stroke) 47.3px 48.3px),repeating-linear-gradient(-26.565deg,transparent 0 47.3px,var(--stroke) 47.3px 48.3px)}
+[data-theme=night] #water{--stroke:#a1c9bf18}
+#board{grid-area:map;position:relative;isolation:isolate;user-select:none}
 #board canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .substrate{will-change:transform;transform-origin:0 0;pointer-events:none}
 .motion{z-index:0}
@@ -29,7 +33,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,22.9vw,365px);
 #add i{color:var(--hot)}
 #add:hover{background:var(--peach)}
 #add:active,#night:active,#share:active{box-shadow:none}
-.zoom{bottom:calc(var(--gap) + 3px);right:0;min-height:34px}
+.zoom{bottom:calc(var(--gap) + 3px);right:clamp(0px,calc(50% - 82px),calc(100% - 461px));min-height:34px}
 .zoom button{width:29px;height:27px}
 .zoom .divider{margin:0 4px;background:var(--rim)}
 #zoom-value{width:49px;font:650 12px var(--mono)}

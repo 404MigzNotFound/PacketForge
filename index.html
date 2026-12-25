@@ -9,6 +9,13 @@
   <link rel="icon" href="./assets/mark.svg">
   <link rel="preload" href="./fonts/PlusJakartaSans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/JetBrainsMono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/gateway.svg" as="image">
+  <link rel="preload" href="./assets/router.svg" as="image">
+  <link rel="preload" href="./assets/firewall.svg" as="image">
+  <link rel="preload" href="./assets/switch.svg" as="image">
+  <link rel="preload" href="./assets/dns.svg" as="image">
+  <link rel="preload" href="./assets/web.svg" as="image">
+  <link rel="preload" href="./assets/db.svg" as="image">
   <link rel="stylesheet" href="./style/base.css">
   <link rel="stylesheet" href="./style/workspace.css">
   <link rel="stylesheet" href="./style/instruments.css">
@@ -33,6 +40,7 @@
   </div>
 </header>
 <main>
+  <div id="water" aria-hidden="true"></div>
   <section id="board" aria-label="Network topology">
     <canvas class="substrate" aria-hidden="true"></canvas>
     <canvas class="motion" tabindex="0" aria-label="Interactive topology. Drag nodes, tap devices to edit, or open Topology for a device list."></canvas>

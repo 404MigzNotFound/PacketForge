@@ -66,23 +66,14 @@ export function inside(x,y,points) {
   return ok
 }
 export const ink='#3d4439'
-export function sea(c,w,h,x,y,s,night) {
-  const grad=c.createLinearGradient(0,0,w*.75,h)
-  grad.addColorStop(0,night?'#536264':'#cbe3dc')
-  grad.addColorStop(.55,night?'#3b5255':'#a1cfc4')
-  grad.addColorStop(1,night?'#34484c':'#7daea3')
-  c.fillStyle=grad;c.fillRect(0,0,w,h)
-  while(s<.48) s*=2
-  while(s>1.6) s/=2
-  const d=54*s
-  c.beginPath()
-  for(const k of [-.5,.5]) {
-    const phase=(y-x*k)%d
-    for(let j=phase-w*.5-d;j<h+w*.5+d;j+=d) {
-      c.moveTo(0,j);c.lineTo(w,j+k*w)
-    }
-  }
-  c.lineWidth=.8;c.strokeStyle=night?'#a1c9bf18':'#457e7829';c.stroke()
+// A single repeating sheet extends behind all HUD panels, including their
+// gutters. Snap translation by complete grid periods to bound the transform.
+export function sea(element,camera) {
+  let s=camera.scale
+  while(s<.64) s*=2
+  while(s>1.5) s/=2
+  const x=camera.x%(108*s),y=camera.y%(54*s)
+  element.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+s+')'
 }
 
 export function terrain(c,points,night) {
@@ -185,7 +176,7 @@ function fence(c,x,y,n,dir) {
 
 export function landscape(c,border,buildings,wires,starter,vertical,night,toMap) {
   const lamps=[]
-  const space=(x,y,r)=>inside(x,y,border) && !buildings.some(p=>Math.abs(p.x-x)<r+61 && y>p.y-65 && y<p.y+92) && !wires.some(w=>w.hit({x,y},r+13))
+  const space=(x,y,r)=>inside(x,y,border) && !buildings.some(p=>Math.abs(p.x-x)<r+61 && y>p.y-65 && y<p.y+92) && !wires.some(w=>w.hit({x,y},r+13)||w.hit({x,y:y-23},r+7))
   if(starter && !vertical) {
     for(const [x,y,n,dir] of [[-331,-81,4,-1],[-133,-83,3,1],[313,-109,3,1],[-302,154,3,1],[311,201,2,1]]) {
       const p=toMap({x,y});fence(c,p.x,p.y,n,dir)

@@ -40,6 +40,20 @@ test('PacketForge frontend',async t=>{
    requestAnimationFrame(next)
  }))
  t.diagnostic('Normal traffic, 1600x960: '+fps.toFixed(1)+' animation frames/s')
+ const zoomRate=await p.evaluate(()=>new Promise(resolve=>{
+   const canvas=document.querySelector('.motion'),bounds=canvas.getBoundingClientRect()
+   let first,count=0
+   requestAnimationFrame(function frame(now){
+     first??=now
+     if(now-first>=1800) return resolve(1000*count/(now-first))
+     canvas.dispatchEvent(new WheelEvent('wheel',{clientX:bounds.left+bounds.width/2,
+       clientY:bounds.top+bounds.height/2,deltaY:count%60<30?-7:7,cancelable:true}))
+     count++
+     requestAnimationFrame(frame)
+   })
+ }))
+ t.diagnostic('Animated zoom, 1600x960: '+zoomRate.toFixed(1)+' animation frames/s')
+ await click('#fit')
  await click('#run')
  await click('#packets tr')
  assert.match(await p.innerText('dialog'),/Payload/)
