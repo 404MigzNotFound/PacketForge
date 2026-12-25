@@ -17,8 +17,8 @@ nav [aria-current] i{color:var(--hot)}
 #night:hover{background:var(--sun)}
 main{display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,22.9vw,365px);grid-template-rows:minmax(0,1fr) clamp(198px,28dvh,340px);grid-template-areas:"map side" "log side";gap:0 var(--gap);padding:0 var(--gap) calc(var(--gap) + 3px) 0;height:calc(100dvh - var(--bar));overflow:hidden;position:relative;isolation:isolate;background:linear-gradient(134deg,#cbe3dc 0%,#a1cfc4 47%,#7daea3 90%)}
 [data-theme=night] main{background:linear-gradient(135deg,#536264,#3b5255 52%,#34484c)}
-#water{position:absolute;pointer-events:none;inset:-65% -50%;will-change:transform;z-index:-1;--stroke:#457e7823;
-  background-image:repeating-linear-gradient(26.565deg,transparent 0 47.3px,var(--stroke) 47.3px 48.3px),repeating-linear-gradient(-26.565deg,transparent 0 47.3px,var(--stroke) 47.3px 48.3px)}
+#water{position:absolute;pointer-events:none;inset:-56px -110px;transform-origin:110px 56px;will-change:transform;z-index:-1;--stroke:#457e7823;
+  background-image:linear-gradient(26.565deg,transparent 49.3%,var(--stroke) 49.3% 50.7%,transparent 50.7%),linear-gradient(-26.565deg,transparent 49.3%,var(--stroke) 49.3% 50.7%,transparent 50.7%);background-size:108px 54px}
 [data-theme=night] #water{--stroke:#a1c9bf18}
 #board{grid-area:map;position:relative;isolation:isolate;user-select:none}
 #board canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -36,7 +36,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,22.9vw,365px);
 .zoom{bottom:calc(var(--gap) + 3px);right:clamp(0px,calc(50% - 82px),calc(100% - 461px));min-height:34px}
 .zoom button{width:29px;height:27px}
 .zoom .divider{margin:0 4px;background:var(--rim)}
-#zoom-value{width:49px;font:650 12px var(--mono)}
+#zoom-value{contain:strict;width:49px;font:650 12px var(--mono)}
 .legend{left:var(--gap);bottom:calc(var(--gap) + 4px);gap:15px;color:var(--ink);font-size:11.5px;background:var(--panel);padding:9px 13px;border-radius:20px;border:var(--border);box-shadow:var(--bevel);font-weight:700}
 .legend span,.counts div{display:flex;align-items:center;gap:6px}
 .legend b,.counts div:before,#status:before{content:"";width:9px;height:9px;display:inline-block;border:1.3px solid var(--edge);border-radius:50%;background:var(--green)}

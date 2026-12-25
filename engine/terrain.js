@@ -70,9 +70,10 @@ export const ink='#3d4439'
 // gutters. Snap translation by complete grid periods to bound the transform.
 export function sea(element,camera) {
   let s=camera.scale
-  while(s<.64) s*=2
-  while(s>1.5) s/=2
-  const x=camera.x%(108*s),y=camera.y%(54*s)
+  while(s<1) s*=2
+  while(s>=2) s/=2
+  const x=camera.x-Math.round(camera.x/(108*s))*108*s
+  const y=camera.y-Math.round(camera.y/(54*s))*54*s
   element.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+s+')'
 }
 

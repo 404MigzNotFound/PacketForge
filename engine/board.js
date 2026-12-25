@@ -26,6 +26,7 @@ export class Board {
   constructor(root,sim) {
     this.root=root
     this.water=document.getElementById('water')
+    this.zoomLabel=root.querySelector('#zoom-value')
     this.sim=sim
     this.canvas=root.querySelector('.motion')
     this.ctx=this.canvas.getContext('2d')
@@ -66,9 +67,10 @@ export class Board {
     this.updateZoom()
   }
   updateZoom() {
-    const z=this.root.querySelector('#zoom-value')
-    const s=Math.round(this.camera.scale/this.camera.base*100)+'%'
-    if(z.textContent!==s) z.textContent=s
+    const percent=Math.round(this.camera.scale/this.camera.base*100)
+    if(this.percent===percent)return
+    this.percent=percent
+    this.zoomLabel.textContent=percent+'%'
   }
   fly(node) {
     const a=this.camera,from=frameOf(a)
@@ -210,6 +212,12 @@ export class Board {
     return {}
   }
 
+  covered(spot) {
+    for(const box of this.labels) {
+      if(spot.x>box.x-4&&spot.x<box.x+box.w+4&&spot.y>box.y-1&&spot.y<box.y+box.h+9)return true
+    }
+    return false
+  }
   draw() {
     if(!this.w || !this.h) return
     if(this.dpr!==clamp(devicePixelRatio||1,1,2)) this.resize()
@@ -264,7 +272,7 @@ export class Board {
       if(!route)continue
       const {wire,reverse}=route
       const spot=wire.at(reverse?1-p.phase:p.phase)
-      if(this.labels.some(box=>spot.x>box.x-4&&spot.x<box.x+box.w+4&&spot.y>box.y-1&&spot.y<box.y+box.h+9))continue
+      if(this.covered(spot))continue
       const inspect=next.type==='firewall'&&p.phase>.67 || from.type==='firewall'&&p.phase<.17
       this.hits.push({x:spot.x*a.scale+a.x,y:spot.y*a.scale+a.y-5,packet:p})
       drawParcel(c,spot.x,spot.y,spot.angle+(reverse?Math.PI:0),p.malicious,inspect,a.scale,dark)
