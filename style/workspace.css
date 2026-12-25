@@ -24,6 +24,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(297px,23vw,366px);gr
 #add{font-size:13px;height:40px;padding:0 15px;gap:7px}
 #add i{color:var(--mint)}
 .zoom{bottom:18px;right:20px;min-height:34px}
+@media(min-width:721px){
+  #board .zoom{left:50%;right:auto;transform:translateX(-50%)}
+}
 .zoom button{width:29px;height:27px}
 .zoom .divider{margin:0 4px}
 #zoom-value{width:52px;font:500 12px var(--mono);color:#d5dee9}
