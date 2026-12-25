@@ -16,7 +16,7 @@ aside h2{font-size:17px}
 .speed select{font-family:var(--mono)}
 .speed i,.filter i{position:absolute;right:9px;color:#aab6c5}
 #briefing{margin-top:12px;padding:0;font:500 12px var(--mono);color:#ffbf55}
-.monitor{--health:#21d29b;flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-between}
+.monitor{--health:#21d29b;flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-start}
 .monitor h2 i{color:var(--mint)}
 .stat,.stat>div,.points,.counts{display:flex;align-items:center}
 .stat{justify-content:space-between;color:#c2cfdd;font-size:13px}
@@ -24,11 +24,12 @@ aside h2{font-size:17px}
 .stat i{color:#97a7ba}
 .stat strong{font:600 16px var(--mono);color:#f1f5fc;letter-spacing:-.35px}
 .stat small{font-size:11.5px;color:var(--sub);font-weight:450}
-.health,.trace{margin-top:clamp(16px,2.65vh,36px)}
+.health{margin-top:clamp(16px,3vh,34px)}
+.trace{margin-top:auto;padding-top:clamp(14px,2.5vh,30px)}
 .health i,#hp{color:var(--health)}
 .meter{margin-top:11px;background:#303a45;height:11px;mask:repeating-linear-gradient(90deg,#000 0 calc(4% - 2px),transparent calc(4% - 2px) 4%)}
 .meter div{height:100%;background:linear-gradient(#ffffff29,transparent),var(--health);transition:width .25s}
-.trace canvas{display:block;margin-top:12px;width:100%;height:clamp(45px,7.4vh,104px);border-radius:2px;background:#111820}
+.trace canvas{display:block;margin-top:12px;width:100%;height:clamp(45px,8.2vh,104px);border-radius:2px;background:#111820}
 #throughput{color:#37dfb2}
 #latency{color:#69b5ff}
 .defense{border:0}
