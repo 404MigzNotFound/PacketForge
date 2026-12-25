@@ -1,3 +1,4 @@
+import {PortTraffic} from './ports.js'
 import {Puzzle} from './puzzle.js'
 import {routes} from './routes.js'
 import {packet} from './packets.js'
@@ -25,6 +26,7 @@ export class Simulation {
     this.nextBad=1
     this.ended=null
     this.running=true
+    this.io=null
     this.rewire()
     // Fill the initial instrument history with actual practice traffic.
     if (!this.puzzle && !this.mode.duration && this.paths.length) {
@@ -40,11 +42,7 @@ export class Simulation {
     this.paths=routes(this.net)
     this.targets=this.paths.filter(path=>path.at(-1).type===this.mode.target)
     if (!this.targets.length) this.targets=this.paths
-    this.medium=new Map()
-    for (const {a,b,kind} of this.net.links) {
-      this.medium.set(a+'-'+b,kind)
-      this.medium.set(b+'-'+a,kind)
-    }
+    this.io=new PortTraffic(this.net,this.io)
   }
 
   spawn(bad) {
@@ -82,7 +80,9 @@ export class Simulation {
 
   move(p,dt) {
     const from=p.path[p.hop], next=p.path[p.hop+1]
-    const fiber=this.medium.get(from.id+'-'+next.id)==='fiber'
+    const path=this.io.paths.get(from.id+'-'+next.id)
+    const fiber=path?.from.kind==='fiber'
+    if(p.age===0) this.io.send(path,p,this.time)
     p.age+=dt
     p.phase+=dt/(fiber ? .48 : .62)
     if (p.phase<1) return true
@@ -94,10 +94,12 @@ export class Simulation {
       if (decision.action==='DROP') p.action='DROP'
     }
     this.puzzle?.arrive(p,next,this.time)
+    this.io.receive(path,p,this.time,this.puzzle)
     if (p.action==='DROP' || p.hop===p.path.length-1) {
       this.finish(p)
       return false
     }
+    this.io.send(this.io.paths.get(next.id+'-'+p.path[p.hop+1].id),p,this.time)
     return true
   }
 

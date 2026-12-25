@@ -1,6 +1,7 @@
 import {devices} from '../core/devices.js'
 import {Camera,locationOf,distance,clamp} from './camera.js'
-import {cable,allocatePorts} from './cables.js'
+import {portName,vlanAt,accepts} from '../core/ports.js'
+import {cable,allocatePorts,jack,pickPort} from './cables.js'
 import {outline,grid,workbench,shape} from './terrain.js'
 import {drawCable,drawPlug,paintDevice,label,surface,drawParcel,lighting,impact} from './layers.js'
 
@@ -29,6 +30,10 @@ export class Board {
     this.zoomLabel=root.querySelector('#zoom-value')
     this.sim=sim
     this.canvas=root.querySelector('.motion')
+    this.portTip=document.createElement('div')
+    this.portTip.id='port-tip'
+    this.portTip.hidden=true
+    root.append(this.portTip)
     this.ctx=this.canvas.getContext('2d')
     this.back=root.querySelector('.substrate')
     for (const type in devices) {
@@ -159,7 +164,7 @@ export class Board {
     c.globalCompositeOperation='source-over'
     c.setTransform(k,0,0,k,x,y)
     c.lineJoin=c.lineCap='round'
-    this.ports=allocatePorts(net,this.positions)
+    this.ports=allocatePorts(net,this.positions,sim.io.plan)
     const plugs=[]
     this.movingLinks=[]
     for(const l of net.links) {
@@ -207,6 +212,13 @@ export class Board {
     for(const box of this.labels) {
       if(point.x>=box.x&&point.x<=box.x+box.w&&point.y>=box.y&&point.y<=box.y+box.h) return {node:box.node}
     }
+    for(let i=this.order?.length-1;i>=0;i--) {
+      const node=this.order[i],p=this.positions.get(node.id)
+      const x=point.x-p.x,y=point.y-p.y
+      if(Math.abs(x)>76||y < -49||y>24) continue
+      const port=pickPort(node,x,y,a.scale)
+      if(port) return {node,port}
+    }
     if(!patching) {
       const hit=this.hits.find(h=>distance(h,pos)<Math.max(9,7*a.scale))
       if(hit) return {packet:hit.packet}
@@ -224,6 +236,42 @@ export class Board {
       if(!reverse && wire.hit(point,Math.max(10,9/a.scale))) return {link}
     }
     return {}
+  }
+
+  portLights(c) {
+    const {sim,camera:a}=this
+    const hover=this.dragging?null:this.hover
+    const node=hover?.node
+    const target=hover?.port&&sim.io.get(node.id,hover.port)
+    const tip=this.portTip
+    if(!target) {if(!tip.hidden) tip.hidden=true}
+    else {
+      const p=this.positions.get(node.id),socket=jack(node,hover.port)
+      const x=p.x+socket.x,y=p.y+socket.y
+      const vlan=vlanAt(sim.net,node,hover.port)
+      const label=portName(node,hover.port)+(vlan===null?'':vlan?' · VLAN '+vlan:' · Trunk')
+      const occupied=target.link
+      const ok=!occupied&&(!this.patchKind||accepts(node,target.n,this.patchKind))
+      const state=occupied?'RX '+target.rx+'  TX '+target.tx:ok?'Free':'Change medium'
+      const str=label+' · '+state
+      if(tip.textContent!==str) tip.textContent=str
+      if(tip.hidden) tip.hidden=false
+      const t='translate3d('+clamp(x*a.scale+a.x-101,5,this.w-209)+'px,'+
+        clamp(y*a.scale+a.y-55,4,this.h-55)+'px,0)'
+      if(t!==this.tipPosition) {tip.style.transform=t;this.tipPosition=t}
+      c.beginPath();c.arc(x,y,Math.max(6,8/a.scale),0,Math.PI*2)
+      c.lineWidth=4/a.scale;c.strokeStyle='#1e242b';c.stroke()
+      c.lineWidth=2/a.scale;c.strokeStyle=ok?'#86ffc3':'#ffca62';c.stroke()
+    }
+    for(const port of sim.io.connected) {
+      const elapsed=sim.time-port.last
+      if(elapsed>.27) continue
+      const base=this.positions.get(port.node.id),socket=jack(port.node,port.n)
+      const x=base.x+socket.x,y=base.y+socket.y
+      c.beginPath();c.arc(x,y-4,2.1,0,Math.PI*2)
+      c.fillStyle=sim.time-port.lastDrop<.27?'#ff714a':port.direction==='rx'?'#73ffc4':'#ffce61'
+      c.fill()
+    }
   }
 
   covered(spot) {
@@ -266,7 +314,7 @@ export class Board {
       const {x,y}=p
       shape(c,[[x-74,y-4],[x,y+27],[x+74,y-4],[x+74,y+5],[x,y+33],[x-74,y+5]],color+'66',color,2.8)
     }
-    if(this.hover?.node)highlight(this.hover.node,'#fff1be')
+    if(this.hover?.node&&!this.hover.port)highlight(this.hover.node,'#fff1be')
     if(this.focused)highlight(this.focused,'#ffc15a')
     if(this.hover?.link) {
       const l=this.hover.link,route=this.routes.get(l.a+'-'+l.b)
@@ -278,7 +326,13 @@ export class Board {
     }
     if(this.selected) {
       highlight(this.selected,'#ff9b45')
-      const start=this.positions.get(this.selected.id)
+      const base=this.positions.get(this.selected.id)
+      const socket=this.selectedPort&&jack(this.selected,this.selectedPort)
+      const start=socket?{x:base.x+socket.x,y:base.y+socket.y}:base
+      if(socket) {
+        c.beginPath();c.arc(start.x,start.y,7,0,Math.PI*2)
+        c.lineWidth=2;c.strokeStyle='#ffce61';c.stroke()
+      }
       if(start&&this.pointer) {
         const end=a.project(a.world(this.pointer))
         c.setLineDash([7,5]);c.lineWidth=3;c.strokeStyle=dark?'#ffdf81':'#a44027'
@@ -286,6 +340,7 @@ export class Board {
       }
     }
     for(const n of this.order)if(this.sprites[n.type]?.naturalWidth)lighting(c,this.positions.get(n.id),n.type,dark,time,n.id)
+    this.portLights(c)
     this.hits.length=0
     for(const p of sim.active) {
       const from=p.path[p.hop],next=p.path[p.hop+1]

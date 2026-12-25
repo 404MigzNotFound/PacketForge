@@ -76,10 +76,12 @@ export function configure(app,device,hint=false) {
   const boss=m.id==='breach'
   show(m.short,m.icon,missionHeader(m,sim.puzzle)+'<form id="mission-form">'+fields(sim.net)+
     '<footer class="cert-actions"><button class="metal" type="button" id="leave-mission">Back to sandbox</button>'+
+    (boss||m.id==='vlan'?'<button class="metal" type="button" id="rack-ports">Live ports</button>':'')+
     (boss?'<button class="metal" type="button" id="open-policy">Firewall ACL</button>':'')+
     '<button class="primary" type="submit">Apply settings</button></footer></form>')
   bindMission(app,hint)
   $('leave-mission').onclick=()=>app.leave()
+  if($('rack-ports')) $('rack-ports').onclick=()=>app.ports(sim.net.nodes[3],boss?3:1)
   if(boss) $('open-policy').onclick=()=>app.firewall()
   if(m.id==='nat') {
     const rows=$('forwards')

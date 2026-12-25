@@ -1,3 +1,4 @@
+import {portPanel} from './ui/ports.js'
 import {starter} from './core/starter.js'
 import {workspace,save} from './core/storage.js'
 import {decode} from './core/topology.js'
@@ -131,7 +132,8 @@ const app={
   catalog:()=>campaign(app),
   configure:(node,hint)=>configure(app,node,hint),
   share:()=>sharing(app),
-  inspect:p=>inspect(app,p),
+  ports:(n,port,pick)=>portPanel(app,n,port,pick),
+  inspect:(p,back)=>inspect(app,p,back),
   properties:n=>sim.puzzle?configure(app,n):properties(app,n)
 }
 const log=packetLog(app)
@@ -166,7 +168,7 @@ function frame(now) {
   board.draw()
   if(app.hints.active) app.hints.position()
   if(now-sampled>=120) {
-    readings(sim);controls.countdown();log.refresh()
+    readings(sim);controls.countdown();log.refresh();app.updatePorts?.()
     sampled=now
   }
   requestAnimationFrame(frame)

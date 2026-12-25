@@ -1,3 +1,4 @@
+import {accepts,portName,repatch} from '../core/ports.js'
 import {devices,ports,removeNode} from '../core/devices.js'
 import {cidr,ipOf} from '../core/ipv4.js'
 import {nodeName} from '../core/topology.js'
@@ -9,15 +10,16 @@ export function properties(app,node) {
   const links=net.links.filter(l=>l.a===node.id||l.b===node.id)
   const other=l=>net.nodes.find(n=>n.id===(l.a===node.id?l.b:l.a))
   show('Device settings','box',`
-    <div class="device-head"><img src="./assets/${node.type}.svg?studio=3" alt="">${devices[node.type].name}</div>
+    <div class="device-head"><img src="./assets/${node.type}.svg?bench=1" alt="">${devices[node.type].name}</div>
     <form id="device-form">
       <label>Device name<input name="name" maxlength="28" value="${esc(node.name)}" required></label>
       <label>IPv4 address / CIDR<input name="address" maxlength="18" value="${esc(node.address)}" required></label>
-      <h3>Links · ${links.length}</h3>
-      <div id="links">${links.map((l,i)=>'<button type="button" data-id="'+i+'">'+icon('cable',15)+esc(other(l).name)+'<small>'+ports[l.kind]+'</small>'+icon('right',14)+'</button>').join('')}</div>
+      <div class="port-link-heading"><h3>Links · ${links.length}</h3><button id="device-ports" class="metal" type="button">${node.type==='switch'?'Ports & VLANs':'Ports & traffic'}</button></div>
+      <div id="links">${links.map((l,i)=>'<button type="button" data-id="'+i+'">'+icon('cable',15)+esc(other(l).name)+'<small>'+portName(node,l.a===node.id?l.aPort:l.bPort)+' · '+ports[l.kind]+'</small>'+icon('right',14)+'</button>').join('')}</div>
       <button class="metal" id="wire" type="button">${icon('plus',15)} Connect cable</button>
       <footer><button type="button" class="danger" id="delete">Remove</button>${node.type==='firewall'?'<button type="button" class="metal" id="acl">ACL rules</button>':''}<button class="primary">Save</button></footer>
     </form>`)
+  $('device-ports').onclick=()=>app.ports(node)
   $('links').onclick=e=>{
     const button=e.target.closest('button')
     if(button) cableSettings(app,links[button.dataset.id])
@@ -47,14 +49,29 @@ export function cableSettings(app,link) {
   const label=id=>esc(net.nodes.find(n=>n.id===id).name)
   show('Cable settings','cable',`<h3>${label(link.a)} ↔ ${label(link.b)}</h3>
     <label>Medium<select id="medium"><option value="copper">RJ45</option><option value="fiber">Fiber</option></select></label>
+    <div class="cable-ends"><label>${label(link.a)}<select id="port-a"></select></label><label>${label(link.b)}<select id="port-b"></select></label></div>
     <footer><button class="danger" id="unplug">Disconnect</button><button id="save-link" class="primary">Save</button></footer>`)
+  function ends() {
+    for(const side of ['a','b']) {
+      const el=$('port-'+side)
+      const current=Number(el.value)||link[side+'Port']
+      const available=app.sim.io.nodes.get(link[side]).filter(s=>
+        (!s.link||s.link===link)&&accepts(s.node,s.n,$('medium').value))
+      el.innerHTML=available.map(s=>'<option value="'+s.n+'" '+(s.n===current?'selected':'')+'>'+portName(s.node,s.n)+'</option>').join('')||
+        '<option value="">No free ports</option>'
+    }
+    $('save-link').disabled=!$('port-a').value||!$('port-b').value
+  }
   $('medium').value=link.kind
+  $('medium').onchange=ends
+  ends()
   $('unplug').onclick=()=>{
     net.links.splice(net.links.indexOf(link),1)
     panel.close();app.changed();app.sound.play('snap')
   }
   $('save-link').onclick=()=>{
-    link.kind=$('medium').value
+    try {repatch(net,link,$('medium').value,+$('port-a').value,+$('port-b').value)}
+    catch(error) {return notify(error.message)}
     panel.close();app.changed();app.sound.play('snap')
   }
 }

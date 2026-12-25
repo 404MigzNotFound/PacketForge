@@ -1,3 +1,4 @@
+import {planPorts,readVlans} from './ports.js'
 import {records,restoreMission} from '../scenarios/missions.js'
 import {devices,connect,limits} from './devices.js'
 import {readRule} from './acl.js'
@@ -18,17 +19,23 @@ export function validate(data) {
     || !Array.isArray(data.nodes) || data.nodes.length > limits.nodes || !Array.isArray(data.links) || data.links.length > limits.links) fail()
   const ids = new Set(), ips = new Set()
   const net = {version:1, scenario:data.scenario, nodes:[],links:[]}
-  for (const {id,type,x,y,name,address,rules=[]} of data.nodes) {
+  for (const {id,type,x,y,name,address,rules=[],vlans} of data.nodes) {
     const info = cidr(address)
     if (!info || typeof type !== 'string' || !Object.hasOwn(devices,type) || !Number.isSafeInteger(id) || id<1
       || ids.has(id) || ips.has(info.ip) || !Array.isArray(rules) || rules.length>limits.rules || (type!=='firewall' && rules.length)) fail()
     ids.add(id)
     ips.add(info.ip)
-    net.nodes.push({id,type,x:position(x),y:position(y),name:nodeName(name),address,rules:rules.map(readRule)})
+    const node={id,type,x:position(x),y:position(y),name:nodeName(name),address,rules:rules.map(readRule)}
+    if(vlans!==undefined) {
+      if(data.mission!==undefined) fail()
+      node.vlans=readVlans(node,vlans)
+    }
+    net.nodes.push(node)
   }
-  for (const {a,b,kind} of data.links) connect(net,a,b,kind)
+  for (const {a,b,kind,aPort,bPort} of data.links) connect(net,a,b,kind,aPort,bPort)
   if(data.mission!==undefined) restoreMission(net,data.mission)
   if(data.progress!==undefined) net.progress=records(data.progress)
+  planPorts(net)
   return net
 }
 

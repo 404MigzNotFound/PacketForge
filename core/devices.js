@@ -1,3 +1,4 @@
+import {planPorts} from './ports.js'
 import {ipOf} from './ipv4.js'
 
 export const devices = {
@@ -32,10 +33,14 @@ export function removeNode(net,id) {
   net.nodes = net.nodes.filter(n => n.id !== id)
 }
 
-export function connect(net,a,b,kind) {
+export function connect(net,a,b,kind,aPort,bPort) {
   if (a === b) throw Error('Choose a different device.')
-  if (![a,b].every(id => net.nodes.some(n => n.id === id)) || !Object.hasOwn(ports, kind)) throw Error('Invalid cable endpoint or type.')
+  if (![a,b].every(id => net.nodes.some(n => n.id === id)) || typeof kind !== 'string' || !Object.hasOwn(ports, kind)) throw Error('Invalid cable endpoint or type.')
   if (net.links.length >= limits.links) throw Error('The topology supports up to 100 cables.')
   if (net.links.some(l => l.a === a && l.b === b || l.a === b && l.b === a)) throw Error('These devices are already connected.')
-  net.links.push({a,b,kind})
+  const link={a,b,kind}
+  if(aPort!==undefined||bPort!==undefined) Object.assign(link,{aPort,bPort})
+  planPorts({...net,links:[...net.links,link]})
+  net.links.push(link)
+  return link
 }

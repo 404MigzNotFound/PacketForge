@@ -24,32 +24,36 @@
   <link rel="stylesheet" href="./style/responsive.css?studio=3">
   <link rel="stylesheet" href="./style/missions.css?guide=1">
   <link rel="stylesheet" href="./style/learning.css?lesson=1">
+  <link rel="stylesheet" href="./style/ports.css?ports=1">
   <script type="importmap">
 {
   "imports": {
+    "./ui/ports.js": "./ui/ports.js?ports=1",
+    "./core/ports.js": "./core/ports.js?ports=1",
+    "./core/devices.js": "./core/devices.js?ports=1",
     "./ui/hints.js": "./ui/hints.js?lesson=1",
-    "./ui/guide.js": "./ui/guide.js?lesson=1",
+    "./ui/guide.js": "./ui/guide.js?ports=1",
     "./ui/missions.js": "./ui/missions.js?lesson=1",
-    "./ui/mission-controls.js": "./ui/mission-controls.js?guide=1",
-    "./core/topology.js": "./core/topology.js?cert=1",
-    "./core/simulation.js": "./core/simulation.js?cert=1",
-    "./ui/inspector.js": "./ui/inspector.js?cert=1",
+    "./ui/mission-controls.js": "./ui/mission-controls.js?ports=1",
+    "./core/topology.js": "./core/topology.js?ports=1",
+    "./core/simulation.js": "./core/simulation.js?ports=1",
+    "./ui/inspector.js": "./ui/inspector.js?ports=1",
     "./ui/sharing.js": "./ui/sharing.js?cert=1",
     "./ui/log.js": "./ui/log.js?cert=1",
     "./ui/firewall.js": "./ui/firewall.js?lesson=1",
     "./ui/campaign.js": "./ui/campaign.js?cert=1",
-    "./engine/board.js": "./engine/board.js?bench=2",
+    "./engine/board.js": "./engine/board.js?ports=1",
     "./engine/camera.js": "./engine/camera.js?bench=1",
-    "./engine/cables.js": "./engine/cables.js?bench=1",
-    "./engine/gestures.js": "./engine/gestures.js?studio=3",
+    "./engine/cables.js": "./engine/cables.js?ports=1",
+    "./engine/gestures.js": "./engine/gestures.js?ports=1",
     "./engine/layers.js": "./engine/layers.js?bench=1",
     "./engine/terrain.js": "./engine/terrain.js?bench=1",
     "./engine/instruments.js": "./engine/instruments.js?studio=3",
     "./ui/icons.js": "./ui/icons.js?studio=3",
     "./ui/transport.js": "./ui/transport.js?cert=1",
     "./ui/readings.js": "./ui/readings.js?studio=3",
-    "./ui/patch.js": "./ui/patch.js?studio=3",
-    "./ui/properties.js": "./ui/properties.js?cert=1",
+    "./ui/patch.js": "./ui/patch.js?ports=1",
+    "./ui/properties.js": "./ui/properties.js?ports=1",
     "./ui/library.js": "./ui/library.js?studio=3"
   }
 }
@@ -75,7 +79,7 @@
   <div id="water" aria-hidden="true"></div>
   <section id="board" aria-label="Network topology">
     <canvas class="substrate" aria-hidden="true"></canvas>
-    <canvas class="motion" tabindex="0" aria-label="Interactive topology. Drag nodes, tap devices to edit, or open Topology for a device list."></canvas>
+    <canvas class="motion" tabindex="0" aria-label="Interactive topology. Tap a jack for live traffic, use Ports in cable mode to choose connectors, or open Topology for device settings."></canvas>
     <div class="tools">
       <div class="rack" role="group" aria-label="Canvas tools">
         <button id="select" aria-label="Select" title="Select (V)" aria-pressed="true"><i data-icon="cursor" data-size="19"></i></button>
@@ -164,6 +168,6 @@
 <dialog id="panel" aria-labelledby="title"></dialog>
 <div role="status" id="toast" hidden></div>
 <noscript>Enable JavaScript to run PacketForge.</noscript>
-<script type="module" src="./app.js?lesson=1"></script>
+<script type="module" src="./app.js?ports=1"></script>
 </body>
 </html>

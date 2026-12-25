@@ -51,6 +51,9 @@ export function gestures(board,actions) {
       return
     }
     if(drag.id!==e.pointerId || (!drag.moving && distance(drag.p,p)<4)) return
+    if(!drag.moving&&drag.node&&drag.mode==='cable') {
+      drag.blocked=!actions.beginCable(drag)
+    }
     drag.moving=true
     if(drag.node && drag.mode==='select') {
       const q=camera.world(p)
@@ -58,7 +61,7 @@ export function gestures(board,actions) {
       drag.node.y=clamp(Math.round(drag.ny+q.y-drag.origin.y),-10000,10000)
       board.setDrag(drag.node)
     } else if(drag.node && drag.mode==='cable') {
-      board.selected=drag.node
+      if(!drag.blocked) board.hover=board.hit(p,true)
     } else {
       camera.x=drag.x+p.x-drag.p.x
       camera.y=drag.y+p.y-drag.p.y
@@ -75,7 +78,7 @@ export function gestures(board,actions) {
     if (d.moving && d.node && d.mode==='select') actions.moved()
     else if(e.type==='pointerup' && d.mode!=='pan') {
       if(!d.moving) actions.click(d)
-      else if(d.mode==='cable' && d.node) actions.click(board.hit(local(e),true))
+      else if(d.mode==='cable' && d.node) actions.click(d.blocked?d:board.hit(local(e),true))
     }
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,release)

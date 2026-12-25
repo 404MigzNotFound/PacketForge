@@ -1,3 +1,4 @@
+import {accepts,portName,planPorts} from '../core/ports.js'
 import {connect,insertNode} from '../core/devices.js'
 import {gestures} from '../engine/gestures.js'
 import {distance} from '../engine/camera.js'
@@ -8,8 +9,14 @@ import {$,panel,notify} from './modal.js'
 export function installTools(app) {
   const {board,sim}=app
   const tools=['select','pan','cable']
-  let mode='select',medium='copper'
-  function tool(next,source=null) {
+  let mode='select',medium='copper',precise=false
+  function tool(next,source=null,number=null,kind=medium) {
+    if(next==='cable'&&sim.puzzle) return
+    if(next!=='cable') precise=false
+    if(number) precise=true
+    medium=kind
+    board.selectedPort=number
+    board.patchKind=next==='cable'?medium:null
     mode=next
     board.selected=source
     board.hover=null
@@ -17,9 +24,21 @@ export function installTools(app) {
     for(const t of tools) $(t).setAttribute('aria-pressed',String(mode===t))
     $('patch').hidden=mode!=='cable'
     if(mode==='cable') {
-      $('patch').innerHTML='<select id="wire-type" aria-label="Cable type"><option value="copper">RJ45</option><option value="fiber">Fiber</option></select><span>'+(source?'Choose destination':'Choose first node')+'</span><button class="plain" id="cancel-patch" aria-label="Cancel wiring">'+icon('close',16)+'</button>'
+      const name=number?portName(source,number)+' → ':''
+      $('patch').innerHTML='<select id="wire-type" aria-label="Cable type"><option value="copper">RJ45</option><option value="fiber">Fiber</option></select><button id="manual-port" aria-pressed="'+precise+'" title="Pick specific ports">Ports</button><span>'+name+(source?'Destination':'First node')+'</span><button class="plain" id="cancel-patch" aria-label="Cancel wiring">'+icon('close',16)+'</button>'
       $('wire-type').value=medium
-      $('wire-type').onchange=e=>medium=e.target.value
+      $('wire-type').onchange=e=>{
+        if(number&&!accepts(source,number,e.target.value)) {
+          e.target.value=medium
+          return notify('Choose a source port compatible with that medium.')
+        }
+        medium=board.patchKind=e.target.value
+      }
+      $('manual-port').onclick=()=>{
+        if(source) return app.ports(source,number,true)
+        precise=!precise
+        $('manual-port').setAttribute('aria-pressed',String(precise))
+      }
       $('cancel-patch').onclick=()=>tool('select')
     }
   }
@@ -39,25 +58,47 @@ export function installTools(app) {
       notify(node.name+' added. Drag to move or click to configure.')
     } catch(error) {notify(error.message)}
   }
-  function click({node,link,packet}) {
+  function patchTo(node,number) {
+    const source=board.selected
+    if(!source||sim.puzzle) return
+    if(source===node) return notify('Choose a different device.')
+    try {
+      const pending={a:source.id,b:node.id,kind:medium}
+      const auto=planPorts({...sim.net,links:[...sim.net.links,pending]}).get(pending)
+      connect(sim.net,source.id,node.id,medium,board.selectedPort||auto[0],number||auto[1])
+      panel.close()
+      app.sound.play('snap')
+      app.changed();tool('select')
+    } catch(error) {notify(error.message)}
+  }
+  function beginCable({node,port}) {
+    // Keep the exact socket under the original pointer, including on touch.
+    if(!port&&node===board.selected) port=board.selectedPort
+    if(!port&&precise) return false
+    if(port&&(sim.io.get(node.id,port).link||!accepts(node,port,medium))) return false
+    tool('cable',node,port)
+    return true
+  }
+  function click({node,link,packet,port}) {
     if(mode==='cable') {
       if(!node) return tool('cable')
-      if(!board.selected) return tool('cable',node)
-      if(board.selected===node) return tool('cable')
-      try {
-        connect(sim.net,board.selected.id,node.id,medium)
-        app.sound.play('snap')
-        app.changed();tool('select')
-      } catch(error) {notify(error.message);tool('cable')}
-      return
+      if(port) {
+        const slot=sim.io.get(node.id,port)
+        if(slot.link||!accepts(node,port,medium)) return app.ports(node,port,true)
+      }
+      if(precise&&!port) return app.ports(node,undefined,true)
+      if(!board.selected||board.selected===node) return tool('cable',node,port)
+      return patchTo(node,port)
     }
     if(node) {
       board.fly(node)
       panel.dataset.focus='device'
     }
-    if(packet) app.inspect(packet)
+    if(port) app.ports(node,port)
+    else if(packet) app.inspect(packet)
     else if(link) cableSettings(app,link)
     else if(node?.type==='firewall') app.firewall(node)
+    else if(node?.type==='switch'&&!sim.puzzle) app.ports(node)
     else if(node) app.properties(node)
   }
   panel.addEventListener('close',()=>{
@@ -66,8 +107,8 @@ export function installTools(app) {
       board.fly(null)
     }
   })
-  Object.assign(app,{tool,addNode})
-  gestures(board,{mode:()=>mode,click,moved:()=>app.save()})
+  Object.assign(app,{tool,addNode,patchTo})
+  gestures(board,{mode:()=>mode,click,beginCable,moved:()=>app.save()})
   for(const t of tools) $(t).onclick=()=>tool(mode===t?'select':t)
   $('fit').onclick=()=>board.fit()
   $('zoom-value').onclick=()=>board.zoom(board.camera.base/board.camera.scale)

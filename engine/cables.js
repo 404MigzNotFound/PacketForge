@@ -1,3 +1,4 @@
+import {planPorts} from '../core/ports.js'
 import {distance,clamp} from './camera.js'
 
 // Jack centers in each SVG's local coordinate system. The first list faces
@@ -17,27 +18,26 @@ const sockets={
 }
 const widths={gateway:48,router:71,firewall:68,switch:78,dns:52,web:53,db:57}
 
-// Allocate once per topology redraw. Ports remain fixed through a drag.
-export function allocatePorts(net,positions) {
-  const ports=new Map(),groups=new Map(net.nodes.map(n=>[n.id,[]]))
-  for(const link of net.links) {
-    const a=positions.get(link.a),b=positions.get(link.b)
-    const dx=b.x-a.x,dy=b.y-a.y
-    const sameSide=Math.abs(dx)<126&&Math.abs(dy)>70
-    const flank=dx*Math.sign(dy)>35?1:0
-    const pair=[]
-    ports.set(link,pair)
-    groups.get(link.a).push({dy,side:sameSide?flank:dx>0?1:0,pair,index:0})
-    groups.get(link.b).push({dy:-dy,side:sameSide?flank:dx<0?1:0,pair,index:1})
+// Use one physical layout for rendering, hover detection and the cable tool.
+// An assignment survives camera rotation and changes to the rest of the rack.
+const jacks=Object.fromEntries(Object.entries(sockets).map(([type,sides])=>[
+  type,sides.flatMap((list,i)=>list.map(([x,y])=>({x,y,dir:i||type==='switch'&&x>-14?1:-1,width:widths[type]})))
+]))
+export function jack(node,n) {return jacks[node.type][n-1]}
+export function pickPort(node,x,y,scale) {
+  let margin=Math.min(7.2,Math.max(4.8,3/scale)),hit=null
+  for(const [i,p] of jacks[node.type].entries()) {
+    const d=Math.hypot(x-p.x,y-p.y)
+    if(d<margin) {hit=i+1;margin=d}
   }
-  for(const node of net.nodes) {
-    const used=[0,0],jacks=sockets[node.type]
-    for(const edge of groups.get(node.id).sort((a,b)=>a.dy-b.dy)) {
-      let s=edge.side
-      if(used[s]>=jacks[s].length&&used[1-s]<jacks[1-s].length) s=1-s
-      const [x,y]=jacks[s][used[s]++%jacks[s].length]
-      edge.pair[edge.index]={x,y,dir:s?1:-1,width:widths[node.type]}
-    }
+  return hit
+}
+
+export function allocatePorts(net,positions,plan=planPorts(net)) {
+  const byId=new Map(net.nodes.map(n=>[n.id,n]))
+  const ports=new Map()
+  for(const [link,[a,b]] of plan) {
+    ports.set(link,[jack(byId.get(link.a),a),jack(byId.get(link.b),b)])
   }
   return ports
 }
@@ -72,7 +72,27 @@ export function cable(start,end,vertical=false,ports) {
     }
   }
   push(a);push(u)
-  if(a.dir===b.dir) {
+  if(a.dir===b.dir&&Math.abs(dx)>112) {
+    // A long return around the back of a device must clear its faceplate.
+    const reverse=dx*a.dir<0
+    const outer=reverse?u:v,inner=reverse?v:u
+    const base=reverse?start:end
+    const y=inner.y<base.y-70?base.y-95:base.y+35
+    const bend={x:outer.x+a.dir*17,y}
+    const join={x:inner.x+a.dir*34,y}
+    const turn={x:bend.x+a.dir*13,y:outer.y+3}
+    const edge={x:bend.x+a.dir*13,y}
+    const reach={x:inner.x+a.dir*21,y:inner.y+4}
+    if(reverse) {
+      curve(outer,turn,edge,bend)
+      push(join)
+      curve(join,{x:inner.x+a.dir*9,y},reach,inner)
+    } else {
+      curve(inner,reach,{x:inner.x+a.dir*9,y},join)
+      push(bend)
+      curve(bend,edge,turn,outer)
+    }
+  } else if(a.dir===b.dir) {
     const out=a.dir>0?Math.max(u.x,v.x):Math.min(u.x,v.x)
     const x=out+a.dir*clamp(Math.abs(dy)*.05,10,26)
     const radius=Math.min(26,Math.abs(dy)*.35)*Math.sign(dy)
@@ -80,7 +100,7 @@ export function cable(start,end,vertical=false,ports) {
     push({x,y:v.y-radius})
     curve({x,y:v.y-radius},{x,y:v.y+3},{x:v.x+b.dir*14,y:v.y+2},v,7)
   } else if(dx*a.dir < -32||(Math.abs(dx)<12&&Math.abs(dy)<56)) {
-    const y=Math.max(start.y,end.y)+48
+    const y=Math.abs(dy)>105?(u.y+v.y)/2:Math.max(start.y,end.y)+48
     const middle={x:(u.x+v.x)/2,y}
     curve(u,{x:u.x+a.dir*28,y:u.y+6},{x:u.x+a.dir*26,y},middle)
     curve(middle,{x:v.x+b.dir*26,y},{x:v.x+b.dir*28,y:v.y+6},v)
