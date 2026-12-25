@@ -1,0 +1,107 @@
+@media(max-height:810px) and (min-width:901px){
+  :root{--bar:60px}
+  aside section{padding-block:17px}
+  .monitor{justify-content:flex-start}
+  .monitor .trace,.health{margin-top:16px}
+  .trace canvas{height:clamp(34px,6.7vh,52px);margin-top:8px}
+  .meter{margin-top:8px}
+  .controls h2{margin-bottom:14px}
+  .points{margin:7px 0 12px}
+  .points strong{font-size:27px}
+  .log-bar{min-height:47px}
+  .tools{top:14px;left:16px}
+  .zoom{bottom:12px;right:15px}
+  .legend{bottom:17px;left:16px}
+}
+@media(max-width:1100px){
+  :root{--gap:17px}
+  .top{gap:23px}
+  nav{gap:3px}
+  nav button{padding:0 10px}
+  .utilities{gap:3px}
+  main{grid-template-columns:minmax(0,1fr) 274px}
+  .counts{gap:14px}
+  .counts div+div{padding-left:12px}
+  #log table{font-size:11.5px}
+  #log td,#log th{padding-inline:6px}
+}
+@media(max-width:900px){
+  :root{--bar:60px}
+  body{overflow:auto}
+  .top{gap:12px}
+  h1{font-size:20px}
+  h1 img{width:27px;margin-right:8px}
+  nav button{font-size:13px;gap:6px;padding-inline:7px}
+  .utilities .divider{margin:0 5px}
+  #share{padding-inline:10px}
+  main{grid-template-areas:"map" "side" "log";grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(465px,57dvh,580px) auto 310px;height:auto}
+  aside{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);border:0;border-top:1px solid var(--line);overflow:visible}
+  aside section{padding:16px;border-bottom:1px solid var(--line)}
+  .controls h2{margin-bottom:11px}
+  .controls label{display:none}
+  .monitor{grid-column:2;grid-row:1/3;border-left:1px solid var(--line)}
+  .trace,.health{margin-top:12px}
+  .trace canvas{height:48px;margin-top:9px}
+  .points{margin:4px 0 8px}
+  .points strong{font-size:26px}
+}
+@media(max-width:720px){
+  :root{--bar:96px;--gap:14px}
+  .top{flex-wrap:wrap;gap:0;padding-top:4px}
+  .utilities{height:46px}
+  nav{order:3;width:100%;height:42px;justify-content:space-between}
+  nav button{justify-content:center;flex:1}
+  nav button svg{width:16px}
+  .tools{left:12px;top:12px;gap:7px}
+  .rack button{width:34px}
+  .zoom{right:10px;bottom:11px}
+  .legend{left:10px;bottom:17px;font-size:11px;gap:11px}
+  .legend span{gap:5px}
+  .zoom button{width:25px}
+  #zoom-value{font-size:11px;width:43px}
+  .zoom .divider{margin:0}
+  #patch{top:60px;left:12px}
+  aside{grid-template-columns:1fr}
+  .monitor{grid-column:auto;grid-row:auto;display:grid;grid-template-columns:1fr 1fr;column-gap:18px;border:0;border-bottom:1px solid var(--line)}
+  .monitor h2,.meter,.health{grid-column:1/-1}
+  .stat i{display:none}
+  .trace .stat{flex-direction:column;align-items:start;gap:4px}
+  .controls,.defense{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:center}
+  .controls h2,.counts,#briefing{grid-column:1/-1}
+  .transport{margin:0;gap:6px;grid-template-columns:1fr 38px 66px}
+  .points{justify-content:flex-end;gap:16px}
+  .log-bar{padding:0 9px 0 13px}
+  .log-actions .divider{margin:0 3px}
+  .log-actions .plain{width:29px}
+  .log-actions{gap:0}
+  .log-bar h2{font-size:14px;gap:5px}
+  #log table{min-width:630px}
+  .fields{grid-template-columns:1fr 1fr}
+  .body{padding:16px}
+  .library{grid-template-columns:1fr}
+}
+@media(max-width:490px){
+  main{grid-template-rows:clamp(465px,59dvh,575px) auto 310px}
+  #share span,.utilities .divider{display:none}
+  .utilities{gap:4px}
+  .utilities #share{min-height:33px;margin-left:3px}
+  .controls{display:block;padding:14px}
+  #scenario{height:38px}
+  .transport{margin-top:10px;grid-template-columns:1fr 43px 73px;gap:9px}
+  .toolbar{flex-wrap:wrap}
+  .acl-table th,.acl-table td{padding-inline:6px}
+  .points{gap:8px}
+  .points strong{font-size:22px}
+  .defense h2{font-size:15px;gap:6px}
+  #rank{font-size:10px}
+  dialog footer{flex-wrap:wrap}
+  #directory small{white-space:nowrap;font-size:10px}
+}
+@media(max-width:360px){
+  .legend{gap:4px;font-size:10px;left:5px}
+  nav button{padding-inline:3px}
+  .log-bar h2 i,.filter i:first-child{display:none}
+  .filter select{padding-left:10px}
+  #rank{padding:5px}
+  .mission{padding:10px;gap:8px}
+}
