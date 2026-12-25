@@ -84,7 +84,7 @@ export class Board {
       this.routes.set(link.a+'-'+link.b,{wire,link,reverse:false})
       this.routes.set(link.b+'-'+link.a,{wire,link,reverse:true})
     }
-    this.textScale=clamp(1/a.scale,.94,a.vertical ? 1.24 : 1.16)
+    this.textScale=clamp((a.vertical ? .84 : 1)/a.scale,.94,a.vertical ? 1.88 : 1.32)
     for(const n of net.nodes) {
       drawDevice(c,n,nodes.get(n.id),this.sprites[n.type],this.side(n),this.textScale,linked.has(n.id))
     }
