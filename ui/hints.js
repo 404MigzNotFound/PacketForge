@@ -20,6 +20,7 @@ function draftValues() {
   const form=$('rule-form')
   if(form) {
     draft.rule=Object.fromEntries(new FormData(form))
+    draft.touched=!!form.dataset.touched
     draft.edit=Number(form.dataset.edit??-1)
     if($('limit')) draft.limit=$('limit').valueAsNumber
   }
@@ -54,6 +55,7 @@ export function createHints(app) {
   }
   function reset() {
     enabled=false
+    app.lab.stop()
     overlay.hidden=true
     clearMark()
     node=task=current=null
@@ -140,7 +142,7 @@ export function createHints(app) {
     if(target) {
       marked=target
       marked.classList.add('hint-target')
-      marked.setAttribute('aria-describedby','hint-text')
+      marked.setAttribute('aria-describedby','hint-text hint-why')
       if(marked.matches('tr')) marked.tabIndex=-1
     }
     box.hidden=false
@@ -158,7 +160,8 @@ export function createHints(app) {
     if(!panel.open) return onBoard()
     overlay.hidden=true
     if(!$('mission-goals')?.dataset.live||!$('hint-more')) return
-    let next=nextStep(sim.net,draftValues())
+    const draft=draftValues()
+    let next=nextStep(sim.net,draft)
     if(sim.mode.id==='breach'&&next) {
       if(next.node===4&&$('rule-form')) next={node:4,target:'#edit-node',
         clue:'Which device controls the compromised port?',tip:'Open the access switch before changing the perimeter.',
@@ -170,16 +173,25 @@ export function createHints(app) {
     if(key!==current) level=0
     task=next
     current=key
+    app.lab.update(task,draft)
     drawHint()
   }
 
   function connect() {
+    app.lab.start()
     const box=$('mission-hint')
-    box.innerHTML='<div role="status" aria-live="polite"><div id="hint-title"></div><span id="hint-text"></span></div>'+
+    if(!$('step-lab')) box.insertAdjacentHTML('afterend','<section class="packet-lab" id="step-lab" aria-label="Packet comparison" hidden></section>')
+    box.innerHTML='<div role="status" aria-live="polite"><div id="hint-title"></div><span id="hint-text"></span><div id="hint-why"></div></div>'+
       '<div class="hint-buttons"><button type="button" id="hint-locate">Locate</button>'+
-      '<button type="button" id="hint-more"></button></div>'
+      '<button type="button" id="hint-more"></button><button type="button" id="hint-compare">Packets ↓</button></div>'
     $('hint-more').onclick=()=>{level=(level+1)%3;drawHint()}
     $('hint-locate').onclick=()=>locate(true)
+    $('hint-compare').onclick=()=>{
+      const lab=$('step-lab')
+      lab.scrollIntoView({block:'center',behavior:'instant'})
+      const delta=box.getBoundingClientRect().bottom+8-lab.getBoundingClientRect().top
+      if(delta>0) panel.scrollTop-=delta
+    }
     $('hint').textContent='End guide'
     $('hint').setAttribute('aria-pressed','true')
     level=0
@@ -198,10 +210,14 @@ export function createHints(app) {
   function start() {
     if(!sim.puzzle||sim.ended) return
     enabled=true
+    app.lab.start()
     onBoard()
     board.root.scrollIntoView({block:'nearest'})
     open.focus({preventScroll:true})
   }
+  panel.addEventListener('input',e=>{
+    if(e.target.form?.id==='rule-form') e.target.form.dataset.touched='true'
+  })
   for(const event of ['input','change','click','submit','close']) panel.addEventListener(event,()=>{
     if(enabled) queueMicrotask(update)
   })

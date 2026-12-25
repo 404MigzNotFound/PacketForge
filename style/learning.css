@@ -1,0 +1,57 @@
+/* Packet replays use their own tiny route, leaving both board canvases alone. */
+.packet-lab{border:1px solid var(--line);background:var(--raise);border-radius:12px;padding:10px 12px;color:var(--ink);margin:12px 0;min-width:0}
+.lab-heading,.lab-pages,#tutorial-invite,#tutorial-preferences,.tour-header{display:flex;align-items:center;gap:8px}
+.lab-heading,.tour-header,#tutorial-preferences{justify-content:space-between}
+.lab-heading{font:750 12px var(--sans);border-bottom:1px solid var(--line);padding-bottom:6px}
+.lab-heading button,.lab-pages button,.tour-header button{color:var(--hot);font-size:11.5px;min-height:28px;padding:0 6px}
+.lab-pages{justify-content:center;margin-top:4px;font:600 11px var(--mono)}
+.lab-pages button{background:var(--soft);color:var(--ink);padding-inline:10px}
+.lab-pages button:hover,.lab-heading button:hover,.tour-header button:hover{background:var(--peach)}
+.packet-lane{--outcome:var(--mint);--path:var(--green);display:grid;grid-template-columns:54px minmax(0,1fr) 83px;align-items:center;column-gap:6px;padding:8px 0 5px;font-size:11px;font-weight:750}
+.packet-lane+.packet-lane{border-top:1px dashed var(--line)}
+.packet-lane.incorrect{--outcome:var(--hot)}
+.packet-lane.stopped{--path:var(--orange)}
+.lane-label{color:var(--sub)}
+.packet-verdict{color:var(--outcome);text-align:right;font-size:11px}
+.packet-detail{grid-column:2/-1;color:var(--sub);font:500 10.5px/1.45 var(--mono);overflow-wrap:anywhere;margin-top:3px}
+.packet-path{isolation:isolate;position:relative;display:flex;align-items:center;justify-content:space-between;height:30px}
+.packet-path img{width:min(26px,19%);height:29px;object-fit:contain;position:relative;z-index:1}
+.packet-path .missed{opacity:.3;filter:grayscale(1)}
+.packet-path .track{position:absolute;left:6%;right:6%;top:50%;border-top:2px dashed var(--line)}
+.packet-path .track:before{content:"";position:absolute;top:-2px;left:0;width:var(--reach);height:3px;border-radius:4px;background:var(--path)}
+.packet-path i{position:absolute;left:var(--reach);width:10px;height:10px;background:var(--path);border:1.5px solid var(--edge);box-shadow:0 0 0 2px var(--raise);border-radius:50%;z-index:2;transform:translate(-50%,-60%)}
+.stopped .packet-path i{border-radius:2px}
+@media(prefers-reduced-motion:no-preference){
+  .packet-path i{animation:packet-trip 2.65s ease-in-out 2 both}
+  @keyframes packet-trip{0%,6%{left:0}68%,100%{left:var(--reach)}}
+}
+.lab-summary{font-size:12px;line-height:1.5;color:var(--sub);padding-top:5px}
+#hint-why{font:600 12px/1.48 var(--sans);margin-top:5px;color:var(--ink)}
+#hint-why:before{content:"Why · ";color:var(--gold);font-weight:800}
+#hint-compare{background:var(--sun)}
+#review-packets{width:100%;margin-top:9px;min-height:32px;color:var(--mint);font-size:11.5px;grid-column:1/-1}
+#tutorial-invite{position:absolute;z-index:1;right:var(--gap);top:var(--gap);border:var(--border);border-radius:12px;background:var(--panel);box-shadow:var(--paper);padding:3px;gap:0}
+#tour-start{font-size:12px;padding:0 9px;color:var(--mint);min-height:34px}
+#tour-start:hover{background:var(--leaf)}
+#tutorial-preferences{margin-bottom:17px;flex-wrap:wrap}
+#tutorial-switch[aria-checked=true]{background:var(--leaf);color:var(--mint)}
+#tutorial-switch:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--rim)}
+#tutorial-switch[aria-checked=true]:before{background:var(--green)}
+.tour-content h3:first-child{margin-top:16px}
+.tour-content label{margin-top:10px}
+.tour-content #tour-details p:first-child{font:600 12px var(--mono);color:var(--mint)}
+@media(max-width:580px){
+  #tutorial-invite{left:var(--gap);right:auto;top:calc(var(--gap) + 54px)}
+}
+@media(max-width:490px){
+  .packet-lab{padding:8px}
+  .packet-lane{grid-template-columns:45px minmax(0,1fr) 65px;column-gap:4px}
+  .packet-detail{grid-column:1/-1;font-size:10px}
+  .packet-verdict,.lane-label{font-size:10px}
+  .lab-heading{font-size:11px}
+  #hint-why{font-size:11px}
+  #tutorial-preferences button{font-size:12px;padding-inline:9px}
+}
+@media(max-height:570px){
+  #mission-hint:has(#hint-text){position:static}
+}

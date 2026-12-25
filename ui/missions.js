@@ -125,12 +125,14 @@ export function finishMission(app,outcome,replay=false) {
   show(outcome.passed?'Mission complete':outcome.health?'Time expired':'Server offline','trophy',
     '<div class="cert-meta">'+tag(m)+(outcome.passed?medal(outcome):'')+'</div>'+
     '<h3>'+m.name+'</h3><div class="mission-checks">'+objectives(m,sim.puzzle)+'</div>'+
+    '<section class="packet-lab" id="result-lab" aria-label="Review your changes" hidden></section>'+
     '<div class="mission-summary">'+seconds(outcome.ms)+' · '+outcome.health+' HP'+(best?' · Best '+seconds(best.ms):'')+'</div>'+
     (app.practice?'<p>Shared practice · retry from the original fault to earn a local medal.</p>':'')+
     '<footer class="cert-actions"><button class="metal" id="leave-mission">Back to sandbox</button>'+
     '<button class="metal" id="retry-mission">Retry</button>'+
     (outcome.passed?'<button class="metal" id="share-mission">Share</button>':'')+
     '<button class="primary" id="more-missions">'+(outcome.passed&&missions[m.number]?'Next mission':'Missions')+'</button></footer>')
+  app.lab.review($('result-lab'))
   $('retry-mission').onclick=()=>app.start(m.id)
   $('leave-mission').onclick=()=>app.leave()
   if(outcome.passed) $('share-mission').onclick=()=>app.share()

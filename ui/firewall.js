@@ -42,6 +42,7 @@ export function firewall(app,device,hint=false) {
   function reset() {
     edit=-1
     delete form.dataset.edit
+    delete form.dataset.touched
     form.reset()
     $('submit-rule').textContent=$('rule-title').textContent='Add rule'
     $('cancel-edit').hidden=true

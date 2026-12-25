@@ -16,6 +16,8 @@ import {inspect} from './ui/inspector.js'
 import {readings} from './ui/readings.js'
 import {packetLog} from './ui/log.js'
 import {guide} from './ui/guide.js'
+import {createTutorial} from './ui/tutorial.js'
+import {packetLab} from './ui/packet-lab.js'
 import {transport} from './ui/transport.js'
 import {buildMission} from './scenarios/missions.js'
 import {finishMission,missionHUD} from './ui/missions.js'
@@ -49,6 +51,7 @@ function addressBar(value) {
 }
 function refresh(fit=false) {
   app.hints.reset()
+  app.tutorial.sync()
   previous=performance.now()
   log.reset()
   controls.update()
@@ -63,6 +66,7 @@ const app={
   save() {
     if(sim.puzzle) {
       sim.puzzle.changed()
+      app.lab.record()
       missionHUD(sim)
       return
     }
@@ -133,10 +137,12 @@ const app={
 const log=packetLog(app)
 const controls=transport(app)
 installTools(app)
+app.lab=packetLab(app)
+app.tutorial=createTutorial(app,()=>campaign(app,true))
 app.hints=createHints(app)
 $('topology').onclick=()=>sim.puzzle?configure(app):directory(app)
 $('add').onclick=()=>sim.puzzle?configure(app):library(app)
-$('help').onclick=()=>sim.puzzle&&!sim.ended?app.hints.start():guide()
+$('help').onclick=()=>sim.puzzle&&!sim.ended?app.hints.start():guide(app)
 $('firewall').onclick=()=>app.firewall()
 $('share').onclick=app.share
 window.addEventListener('hashchange',()=>{
