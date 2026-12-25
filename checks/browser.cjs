@@ -27,6 +27,19 @@ test('PacketForge frontend',async t=>{
    assert.equal(await p.evaluate(()=>document.fonts.check('700 16px "Space Grotesk"') && document.fonts.check('500 12px "JetBrains Mono"')),true)
  }
  const click=s=>p.locator(s).first().click()
+ // Count paint opportunities on an active, fitted topology. Report the
+ // rate instead of tying correctness to the CI runner's refresh rate.
+ const fps=await p.evaluate(()=>new Promise(resolve=>{
+   let first,frames=0
+   function next(now) {
+     first??=now
+     if (now-first>=1500) return resolve(1000*frames/(now-first))
+     frames++
+     requestAnimationFrame(next)
+   }
+   requestAnimationFrame(next)
+ }))
+ t.diagnostic('Normal traffic, 1600x960: '+fps.toFixed(1)+' animation frames/s')
  await click('#run')
  await click('#packets tr')
  assert.match(await p.innerText('dialog'),/Payload/)
@@ -85,5 +98,18 @@ test('PacketForge frontend',async t=>{
  assert.equal(await p.innerText('#zoom-value'),'120%')
  await click('#fit')
  assert.equal(await p.innerText('#zoom-value'),'100%')
+ const x=center.width/2-9*s*stretch,y=mid-19*s
+ await p.mouse.move(x,y)
+ await p.mouse.down()
+ await p.mouse.move(x-60,y-120,{steps:12})
+ await p.mouse.up()
+ await p.mouse.click(x-60,y-120)
+ assert.match(await p.innerText('dialog'),/Firewall ACL/)
+ await click('#close')
+ await click('#share')
+ const moved=JSON.parse(decodeURIComponent((await p.inputValue('#url')).split('#topology=')[1]))
+ const wall=moved.nodes.find(n=>n.type==='firewall')
+ assert.ok(wall.y < -60 && wall.x < -30)
+ assert.equal(moved.links.at(-1).kind,'fiber')
  assert.deepEqual(errors,[])
 })
