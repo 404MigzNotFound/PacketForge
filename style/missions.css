@@ -68,3 +68,34 @@ label.switch-option input{width:18px;height:18px;margin:0;accent-color:var(--min
   dialog:has(#mission-goals) .toolbar{flex-wrap:wrap}
   dialog:has(#mission-goals) .toolbar select{flex-basis:100%}
 }
+
+/* The locator is a camera-tracked overlay. Keep the node itself draggable. */
+#node-hint{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3}
+#hint-ring,#hint-card{position:absolute;left:0;top:0}
+#hint-ring{border:3px dashed var(--hot);border-radius:50%;box-shadow:0 0 0 3px var(--sun),inset 0 0 0 3px var(--sun)}
+#hint-ring:before{content:"";position:absolute;left:calc(50% - 8px);top:-16px;width:14px;height:14px;background:var(--orange);border:var(--border);transform:rotate(45deg)}
+#hint-card{width:216px;height:42px;display:flex;align-items:center;pointer-events:auto;border:var(--border);border-radius:12px;background:var(--panel);box-shadow:var(--paper);padding:3px}
+#hint-open{flex:1;background:var(--sun);color:var(--gold);font-size:12px;height:100%;padding:0 5px;white-space:normal}
+#hint-open:disabled{opacity:1}
+#hint-stop{width:34px;height:34px;padding:0}
+#hint-stop:hover{color:var(--hot);background:var(--peach)}
+#hint[aria-pressed=true]{background:var(--leaf);color:var(--mint)}
+#mission-hint:has(#hint-text){position:sticky;z-index:1;top:59px;display:flex;align-items:center;gap:10px;border:1px solid var(--gold);box-shadow:0 2px var(--line);padding:9px 11px;font-weight:600;line-height:1.45}
+#hint-title{font:700 11px var(--mono);margin-bottom:3px}
+.hint-buttons{margin-left:auto;display:grid;gap:4px;flex-shrink:0}
+.hint-buttons button{font-size:11px;padding:5px 9px;min-height:28px;background:var(--panel);border:1px solid var(--gold);border-radius:8px}
+.hint-buttons button:hover{background:var(--raise);color:var(--hot)}
+dialog .hint-target{outline:2px solid var(--hot);outline-offset:2px;box-shadow:0 0 0 6px var(--sun);scroll-margin-block:10px}
+dialog .hint-target:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+dialog tr.hint-target{outline-offset:-2px;background:var(--sun);box-shadow:none}
+dialog .acl-table .hint-target.plain{background:var(--sun);color:var(--hot);outline-offset:-1px}
+dialog label:has(>input[type=checkbox].hint-target){color:var(--hot)}
+@media(prefers-reduced-motion:no-preference){
+  #hint-ring:before{animation:guide-bob 1.3s ease-in-out infinite}
+  @keyframes guide-bob{50%{transform:translateY(-6px) rotate(45deg)}}
+}
+@media(max-width:490px){
+  #mission-hint:has(#hint-text){font-size:12px;padding:7px;gap:6px}
+  .hint-buttons button{min-height:32px;padding:5px}
+  #hint-title{font-size:10px}
+}

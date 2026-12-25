@@ -60,31 +60,27 @@ export function missionHeader(m,puzzle) {
     '<div class="mission-checks" id="mission-goals">'+objectives(m,puzzle)+'</div>'
 }
 
-export function attachHints(m,open=false) {
-  let step=0
-  const button=$('hint'),box=$('mission-hint')
-  button.onclick=()=>{
-    if(step===m.hints.length) {
-      box.hidden=true
-      step=0
-      button.textContent='Hint'
-      return
-    }
-    box.hidden=false
-    box.textContent=(step===2?'Walkthrough':('Hint '+(step+1)))+' · '+m.hints[step++]
-    button.textContent=['Hint','Next hint','Show steps','Hide hint'][step]
-  }
-  if(open) button.onclick()
-}
-
 function preview(app,m,back) {
   show(pad(m.number)+' · '+m.name,m.icon,missionHeader(m)+
     '<div class="cert-meta"><span class="medal Gold">Gold ≤'+m.gold+'s</span><span class="medal Silver">Silver ≤'+m.silver+'s</span>'+
     '<span class="medal Bronze">Bronze · finish</span></div>'+
     '<footer><button class="metal" id="back-list">Missions</button><button class="primary" id="start-mission">Start mission</button></footer>')
-  attachHints(m)
+  const box=$('mission-hint'),button=$('hint'),start=$('start-mission')
+  button.setAttribute('aria-pressed','false')
+  button.textContent='Guide me'
+  button.onclick=()=>{
+    box.hidden=!box.hidden
+    box.textContent=m.hints[0]
+    button.setAttribute('aria-pressed',String(!box.hidden))
+    button.textContent=box.hidden?'Guide me':'Guide on ✓'
+    start.textContent=box.hidden?'Start mission':'Start guided'
+  }
   $('back-list').onclick=back
-  $('start-mission').onclick=()=>app.start(m.id)
+  start.onclick=()=>{
+    const guided=!box.hidden
+    app.start(m.id)
+    if(guided) app.hints.start()
+  }
 }
 
 function refresh(id,html) {
@@ -110,7 +106,7 @@ export function missionHUD(sim) {
 
 export function bindMission(app,hint=false) {
   $('mission-goals').dataset.live='true'
-  attachHints(app.sim.mode,hint)
+  app.hints.bind(hint)
   missionHUD(app.sim)
 }
 

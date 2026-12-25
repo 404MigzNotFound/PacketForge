@@ -95,7 +95,7 @@ export function configure(app,device,hint=false) {
       apply(sim.net,e.currentTarget)
       app.save()
       app.board.dirty=true
-      if(boss&&sim.net.mission.vlan===999) return app.firewall()
+      if(boss&&sim.net.mission.vlan===999&&!app.hints.active) return app.firewall()
       panel.close()
       notify(sim.running?'Settings applied. Checking live traffic.':'Resume to test your settings.')
     } catch(error) {notify(error.message)}

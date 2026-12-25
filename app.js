@@ -19,6 +19,7 @@ import {guide} from './ui/guide.js'
 import {transport} from './ui/transport.js'
 import {buildMission} from './scenarios/missions.js'
 import {finishMission,missionHUD} from './ui/missions.js'
+import {createHints} from './ui/hints.js'
 import {configure} from './ui/mission-controls.js'
 
 decorate()
@@ -36,7 +37,7 @@ const sim=new Simulation(shared?linked:workspace()||starter(),{
   alert:()=>sound.play('alert'),
   end:outcome=>{
     controls.update()
-    if(sim.puzzle) finishMission(app,outcome)
+    if(sim.puzzle) {app.hints.reset();finishMission(app,outcome)}
     else finish(app,outcome)
   }
 })
@@ -47,6 +48,7 @@ function addressBar(value) {
   if(location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash)
 }
 function refresh(fit=false) {
+  app.hints.reset()
   previous=performance.now()
   log.reset()
   controls.update()
@@ -131,9 +133,10 @@ const app={
 const log=packetLog(app)
 const controls=transport(app)
 installTools(app)
+app.hints=createHints(app)
 $('topology').onclick=()=>sim.puzzle?configure(app):directory(app)
 $('add').onclick=()=>sim.puzzle?configure(app):library(app)
-$('help').onclick=()=>sim.puzzle?configure(app,null,true):guide()
+$('help').onclick=()=>sim.puzzle&&!sim.ended?app.hints.start():guide()
 $('firewall').onclick=()=>app.firewall()
 $('share').onclick=app.share
 window.addEventListener('hashchange',()=>{
@@ -155,6 +158,7 @@ function frame(now) {
   if(sim.puzzle&&sim.running&&elapsed>.5) sim.time+=elapsed-.5
   sim.tick(elapsed)
   board.draw()
+  if(app.hints.active) app.hints.position()
   if(now-sampled>=120) {
     readings(sim);controls.countdown();log.refresh()
     sampled=now

@@ -22,16 +22,18 @@
   <link rel="stylesheet" href="./style/log.css?studio=3">
   <link rel="stylesheet" href="./style/dialogs.css?studio=3">
   <link rel="stylesheet" href="./style/responsive.css?studio=3">
-  <link rel="stylesheet" href="./style/missions.css?cert=1">
+  <link rel="stylesheet" href="./style/missions.css?guide=1">
   <script type="importmap">
 {
   "imports": {
+    "./ui/missions.js": "./ui/missions.js?guide=1",
+    "./ui/mission-controls.js": "./ui/mission-controls.js?guide=1",
     "./core/topology.js": "./core/topology.js?cert=1",
     "./core/simulation.js": "./core/simulation.js?cert=1",
     "./ui/inspector.js": "./ui/inspector.js?cert=1",
     "./ui/sharing.js": "./ui/sharing.js?cert=1",
     "./ui/log.js": "./ui/log.js?cert=1",
-    "./ui/firewall.js": "./ui/firewall.js?cert=1",
+    "./ui/firewall.js": "./ui/firewall.js?guide=1",
     "./ui/campaign.js": "./ui/campaign.js?cert=1",
     "./engine/board.js": "./engine/board.js?studio=4",
     "./engine/camera.js": "./engine/camera.js?studio=3",
@@ -159,6 +161,6 @@
 <dialog id="panel" aria-labelledby="title"></dialog>
 <div role="status" id="toast" hidden></div>
 <noscript>Enable JavaScript to run PacketForge.</noscript>
-<script type="module" src="./app.js?cert=1"></script>
+<script type="module" src="./app.js?guide=1"></script>
 </body>
 </html>

@@ -41,6 +41,7 @@ export function firewall(app,device,hint=false) {
   let edit=-1
   function reset() {
     edit=-1
+    delete form.dataset.edit
     form.reset()
     $('submit-rule').textContent=$('rule-title').textContent='Add rule'
     $('cancel-edit').hidden=true
@@ -58,6 +59,7 @@ export function firewall(app,device,hint=false) {
     const op=button.dataset.op
     if(op==='edit') {
       edit=i
+      form.dataset.edit=String(i)
       for (const key of Object.keys(allowAll)) form.elements.namedItem(key).value=rules[i][key]
       $('rule-title').textContent='Edit rule '+(i+1)
       $('submit-rule').textContent='Save rule'
