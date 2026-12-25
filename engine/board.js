@@ -134,18 +134,31 @@ export class Board {
     const dark=this.dark=night()
     this.snapshot=frameOf(a)
     grid(this.water,a)
-    const c=this.cache.getContext('2d')
-    c.setTransform(dpr,0,0,dpr,0,0)
-    c.clearRect(0,0,w+1,h+1)
-    c.translate(a.x+pad,a.y+pad)
-    c.scale(a.scale,a.scale)
     this.positions.clear()
     this.linked.clear()
     this.routes.clear()
     this.labels.length=0
     for(const n of net.nodes) this.positions.set(n.id,a.project(locationOf(n)))
-    const nodes=Array.from(this.positions.values())
-    workbench(c,outline(nodes),nodes,dark)
+    // Freeze the bare workbench while a chassis is in hand. Removing the
+    // chassis from the static layer no longer redraws the PCB or its traces.
+    const view=[width,height,dpr,a.scale,a.x,a.y,dark].join('/')
+    const k=dpr*a.scale,x=dpr*(a.x+pad),y=dpr*(a.y+pad)
+    if(!this.dragging||view!==this.deckView) {
+      const deck=this.cache.getContext('2d')
+      deck.resetTransform()
+      deck.clearRect(0,0,width,height)
+      deck.setTransform(k,0,0,k,x,y)
+      const nodes=Array.from(this.positions.values())
+      workbench(deck,outline(nodes),nodes,dark)
+      this.deckView=view
+    }
+    const c=this.back.getContext('2d')
+    c.resetTransform()
+    c.globalCompositeOperation='copy'
+    c.drawImage(this.cache,0,0)
+    c.globalCompositeOperation='source-over'
+    c.setTransform(k,0,0,k,x,y)
+    c.lineJoin=c.lineCap='round'
     this.ports=allocatePorts(net,this.positions)
     const plugs=[]
     this.movingLinks=[]
@@ -167,9 +180,6 @@ export class Board {
     for(const n of this.order) if(this.dragging!==n) {
       this.labels.push(label(c,n,this.positions.get(n.id),this.linked.has(n.id),a.scale,dark,a.vertical))
     }
-    const backing=this.back.getContext('2d')
-    backing.globalCompositeOperation='copy'
-    backing.drawImage(this.cache,0,0)
     this.dirty=false
   }
 
@@ -236,8 +246,13 @@ export class Board {
     c.lineCap=c.lineJoin='round'
     if(dragging) {
       const point=a.project(locationOf(dragging))
+      const prev=this.positions.get(dragging.id)
+      const moved=prev.x!==point.x||prev.y!==point.y
       this.positions.set(dragging.id,point)
-      for(const link of this.movingLinks) drawCable(c,this.wire(link),link.kind)
+      for(const link of this.movingLinks) {
+        const wire=moved?this.wire(link):this.routes.get(link.a+'-'+link.b).wire
+        drawCable(c,wire,link.kind)
+      }
       paintDevice(c,dragging,point,this.dragImage||this.sprites[dragging.type],dark)
       for(const link of this.movingLinks) {
         const {wire}=this.routes.get(link.a+'-'+link.b)
