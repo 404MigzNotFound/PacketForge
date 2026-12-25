@@ -18,6 +18,7 @@ footer>small,footer .danger:first-child{margin-right:auto}
 label+label:not(.fields label){margin-top:15px}
 textarea{min-height:92px;resize:vertical}
 dialog.wide{width:min(720px,95vw)}
+#rule-form{padding-top:18px}
 .acl-table{max-height:30dvh;overflow:auto;border-radius:6px;border:1px solid var(--line)}
 .acl-table table{background:var(--raise);font-size:12px}
 .acl-table th{background:var(--soft)}

@@ -6,26 +6,45 @@
   <meta name="theme-color" content="#cbe3dc">
   <meta name="description" content="Wire a virtual network, watch live packet traffic, and defend servers using ordered firewall rules in a browser sandbox.">
   <title>PacketForge — Network Simulator</title>
-  <link rel="icon" href="./assets/mark.svg">
+  <link rel="icon" href="./assets/mark.svg?studio=3">
   <link rel="preload" href="./fonts/PlusJakartaSans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/JetBrainsMono.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="./assets/gateway.svg" as="image">
-  <link rel="preload" href="./assets/router.svg" as="image">
-  <link rel="preload" href="./assets/firewall.svg" as="image">
-  <link rel="preload" href="./assets/switch.svg" as="image">
-  <link rel="preload" href="./assets/dns.svg" as="image">
-  <link rel="preload" href="./assets/web.svg" as="image">
-  <link rel="preload" href="./assets/db.svg" as="image">
-  <link rel="stylesheet" href="./style/base.css">
-  <link rel="stylesheet" href="./style/workspace.css">
-  <link rel="stylesheet" href="./style/instruments.css">
-  <link rel="stylesheet" href="./style/log.css">
-  <link rel="stylesheet" href="./style/dialogs.css">
-  <link rel="stylesheet" href="./style/responsive.css">
+  <link rel="preload" href="./assets/gateway.svg?studio=3" as="image">
+  <link rel="preload" href="./assets/router.svg?studio=3" as="image">
+  <link rel="preload" href="./assets/firewall.svg?studio=3" as="image">
+  <link rel="preload" href="./assets/switch.svg?studio=3" as="image">
+  <link rel="preload" href="./assets/dns.svg?studio=3" as="image">
+  <link rel="preload" href="./assets/web.svg?studio=3" as="image">
+  <link rel="preload" href="./assets/db.svg?studio=3" as="image">
+  <link rel="stylesheet" href="./style/base.css?studio=3">
+  <link rel="stylesheet" href="./style/workspace.css?studio=3">
+  <link rel="stylesheet" href="./style/instruments.css?studio=3">
+  <link rel="stylesheet" href="./style/log.css?studio=3">
+  <link rel="stylesheet" href="./style/dialogs.css?studio=3">
+  <link rel="stylesheet" href="./style/responsive.css?studio=3">
+  <script type="importmap">
+{
+  "imports": {
+    "./engine/board.js": "./engine/board.js?studio=3",
+    "./engine/camera.js": "./engine/camera.js?studio=3",
+    "./engine/cables.js": "./engine/cables.js?studio=3",
+    "./engine/gestures.js": "./engine/gestures.js?studio=3",
+    "./engine/layers.js": "./engine/layers.js?studio=3",
+    "./engine/terrain.js": "./engine/terrain.js?studio=3",
+    "./engine/instruments.js": "./engine/instruments.js?studio=3",
+    "./ui/icons.js": "./ui/icons.js?studio=3",
+    "./ui/transport.js": "./ui/transport.js?studio=3",
+    "./ui/readings.js": "./ui/readings.js?studio=3",
+    "./ui/patch.js": "./ui/patch.js?studio=3",
+    "./ui/properties.js": "./ui/properties.js?studio=3",
+    "./ui/library.js": "./ui/library.js?studio=3"
+  }
+}
+  </script>
 </head>
 <body>
 <header class="top">
-  <h1><img src="./assets/mark.svg" alt="">Packet<span>Forge</span></h1>
+  <h1><img src="./assets/mark.svg?studio=3" alt="">Packet<span>Forge</span></h1>
   <nav aria-label="Workspace">
     <button id="topology" aria-current="page"><i data-icon="topology"></i>Topology</button>
     <button id="firewall"><i data-icon="shield"></i>Firewall</button>

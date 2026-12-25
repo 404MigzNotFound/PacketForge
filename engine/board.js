@@ -33,7 +33,7 @@ export class Board {
     for (const type in devices) {
       const sprite=new Image()
       sprite.onload=()=>{this.dirty=true}
-      sprite.src=new URL('../assets/'+type+'.svg',import.meta.url)
+      sprite.src=new URL('../assets/'+type+'.svg?studio=3',import.meta.url)
       this.sprites[type]=sprite
     }
     Promise.all([document.fonts.load('800 13px "Plus Jakarta Sans"'),document.fonts.load('550 11px "JetBrains Mono"')]).then(()=>this.dirty=true)
@@ -235,7 +235,7 @@ export class Board {
       const p=this.positions.get(node.id)
       if(!p)return
       const {x,y}=p
-      shape(c,[[x-74,y-4],[x,y+34],[x+74,y-4],[x+74,y+5],[x,y+43],[x-74,y+5]],color+'66',color,2.8)
+      shape(c,[[x-74,y-4],[x,y+27],[x+74,y-4],[x+74,y+5],[x,y+33],[x-74,y+5]],color+'66',color,2.8)
     }
     if(this.hover?.node)highlight(this.hover.node,'#fff1be')
     if(this.focused)highlight(this.focused,'#ffc15a')

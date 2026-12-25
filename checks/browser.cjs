@@ -3,7 +3,8 @@ const test=require('node:test')
 const http=require('node:http'),fs=require('node:fs')
 test('PacketForge frontend',async t=>{
  const site=http.createServer((req,res)=>{
- const path='.'+(req.url==='/'?'/index.html':req.url)
+ const pathname=req.url.split('?')[0]
+ const path='.'+(pathname==='/'?'/index.html':pathname)
  if(path.includes('..') || !fs.existsSync(path) || !fs.statSync(path).isFile())return res.writeHead(404).end()
  res.setHeader('Content-Type',{'js':'text/javascript','svg':'image/svg+xml','woff2':'font/woff2','html':'text/html','css':'text/css'}[path.split('.').pop()])
  fs.createReadStream(path).pipe(res)
@@ -128,7 +129,24 @@ test('PacketForge frontend',async t=>{
  const x=points.firewall.x+center.x,y=points.firewall.y+center.y-24
  await p.mouse.move(x,y)
  await p.mouse.down()
- await p.mouse.move(x-60,y-120,{steps:12})
+ const dragRate=await p.evaluate(async ({x,y})=>{
+   const c=document.querySelector('.motion')
+   const id=1
+   return new Promise(resolve=>{
+     let first,count=0
+     requestAnimationFrame(function move(now){
+       first??=now
+       const t=Math.min(1,(now-first)/1200)
+       c.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:id,buttons:1,
+         clientX:x-60*t,clientY:y-120*t}))
+       if(t>=1) return resolve(1000*count/(now-first))
+       count++
+       requestAnimationFrame(move)
+     })
+   })
+ },{x,y})
+ t.diagnostic('Node drag, 1600x960: '+dragRate.toFixed(1)+' animation frames/s')
+ await p.mouse.move(x-60,y-120,{steps:2})
  await p.mouse.up()
  await p.mouse.click(x-60,y-120)
  assert.match(await p.innerText('dialog'),/Firewall ACL/)

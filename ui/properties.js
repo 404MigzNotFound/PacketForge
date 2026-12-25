@@ -9,7 +9,7 @@ export function properties(app,node) {
   const links=net.links.filter(l=>l.a===node.id||l.b===node.id)
   const other=l=>net.nodes.find(n=>n.id===(l.a===node.id?l.b:l.a))
   show('Device settings','box',`
-    <div class="device-head"><img src="./assets/${node.type}.svg" alt="">${devices[node.type].name}</div>
+    <div class="device-head"><img src="./assets/${node.type}.svg?studio=3" alt="">${devices[node.type].name}</div>
     <form id="device-form">
       <label>Device name<input name="name" maxlength="28" value="${esc(node.name)}" required></label>
       <label>IPv4 address / CIDR<input name="address" maxlength="18" value="${esc(node.address)}" required></label>
